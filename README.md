@@ -177,6 +177,23 @@ It shouldn't — this project uses prebuilt PTY binaries and sets
 `npmRebuild: false` for packaging. If you forked it to use vanilla `node-pty`,
 you would then need Python + C++ build tools and `electron-rebuild`.
 
+### Packaging fails with "Cannot create symbolic link … required privilege"
+
+This is an `electron-builder` environment issue on Windows, not a project bug.
+Extracting its `winCodeSign` tool (used for signing installers) needs the
+symlink-creation privilege. `npm run package:dir` still produces a runnable
+app at `release/win-unpacked/AgentScreens.exe` with the native PTY module
+correctly unpacked. To build the signed NSIS/portable installers, either enable
+**Windows Developer Mode** (Settings → For developers) or run the terminal as
+Administrator so the symlinks can be created.
+
+### Use a newer Electron / Vite?
+
+The toolchain is intentionally pinned (Electron 31, Vite 5, electron-vite 2)
+because the machine runs **Node 20.14**. The latest versions require Node
+≥ 22.12 (Electron 42's installer uses an ESM-only dependency that throws
+`ERR_REQUIRE_ESM` under older Node). Upgrade Node first if you want to bump them.
+
 ### Resize looks off after toggling fullscreen
 
 Switch sessions once (the terminal re-fits on activation), or resize the window
