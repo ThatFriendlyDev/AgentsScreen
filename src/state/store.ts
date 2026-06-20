@@ -6,82 +6,151 @@ import type {
   UpdateSessionPatch
 } from '../types/session'
 import { DEFAULT_SETTINGS } from '../types/session'
+import type { LayoutMode } from '../types/workspace'
 import { terminals } from './terminals'
 
 const api = window.agentAPI
 
+export type SortKey = 'pinned' | 'name' | 'status' | 'recent'
+/** Where a newly created session should appear. */
+export type LayoutTarget = 'current' | 'grid' | 'background'
+
 interface AppState {
+  // ---- data ----
   sessions: SessionMeta[]
-  activeId: string | null
   settings: Settings
-  /** Sessions that have (or had) a live terminal pane this app run. */
-  startedIds: Set<string>
   ready: boolean
+
+  // ---- workspace layout ----
+  mode: LayoutMode
+  panelIds: string[]
+  focusedId: string | null
+  maximizedId: string | null
+  sphereVisible: boolean
+  gridColumns: number
+  /** Sessions that have a live terminal this run (for placeholder vs terminal). */
+  startedIds: Set<string>
+
+  // ---- ui ----
   newSessionOpen: boolean
   settingsOpen: boolean
-  /** Session currently being renamed inline in the sidebar. */
   renamingId: string | null
+  search: string
+  sortKey: SortKey
+  selectedIds: Set<string>
 
+  // ---- lifecycle ----
   init(): Promise<void>
-
-  // Event-driven mutations (from main-process pushes)
   applyStatus(meta: SessionMeta): void
   handleExit(id: string, exitCode: number): void
 
-  // Selection / navigation
-  setActive(id: string): void
-  next(): void
-  prev(): void
-
-  // Session lifecycle
-  createSession(input: CreateSessionInput): Promise<SessionMeta | null>
+  // ---- session actions ----
+  createSession(input: CreateSessionInput, target: LayoutTarget): Promise<void>
   start(id: string): Promise<void>
   stop(id: string): Promise<void>
   restart(id: string): Promise<void>
   remove(id: string): Promise<void>
-  /** Remove with a confirmation prompt when a running agent would be lost. */
   requestRemove(id: string): void
   rename(id: string, name: string): Promise<void>
   duplicate(id: string): Promise<void>
   update(id: string, patch: UpdateSessionPatch): Promise<void>
-
-  // Terminal-bound actions
+  setColor(id: string, color: string): Promise<void>
+  togglePin(id: string): Promise<void>
   clearTerminal(id?: string): void
   copyOutput(id?: string): Promise<void>
   openCwd(id?: string): Promise<void>
 
-  // UI
+  // ---- workspace actions ----
+  setMode(mode: LayoutMode): void
+  focusSession(id: string): void
+  focusSessionLarge(id: string): void
+  openInWorkspace(id: string, target: LayoutTarget): void
+  closePanel(id: string): void
+  setMaximized(id: string | null): void
+  toggleMaximize(id: string): void
+  toggleSphere(): void
+  setGridColumns(n: number): void
+  next(): void
+  prev(): void
+  focusSlot(index: number): void
+
+  // ---- ui actions ----
   openNewSession(): void
   closeNewSession(): void
   openSettings(): void
   closeSettings(): void
   setRenaming(id: string | null): void
+  setSearch(q: string): void
+  setSortKey(k: SortKey): void
+  toggleSelected(id: string, additive: boolean): void
+  clearSelection(): void
   saveSettings(patch: Partial<Settings>): Promise<void>
+}
+
+const TERMINAL_MODES: LayoutMode[] = ['grid', 'focus', 'split']
+
+// Debounced persistence of the durable layout bits.
+let layoutTimer: ReturnType<typeof setTimeout> | null = null
+function persistLayout(): void {
+  if (layoutTimer) clearTimeout(layoutTimer)
+  layoutTimer = setTimeout(() => {
+    const s = useStore.getState()
+    void api
+      .setLayout({
+        mode: s.mode,
+        panelIds: s.panelIds,
+        focusedId: s.focusedId,
+        sphereVisible: s.sphereVisible,
+        gridColumns: s.gridColumns
+      })
+      .catch((err) => console.error('persistLayout failed:', err))
+  }, 300)
 }
 
 export const useStore = create<AppState>()((set, get) => ({
   sessions: [],
-  activeId: null,
   settings: DEFAULT_SETTINGS,
-  startedIds: new Set(),
   ready: false,
+
+  mode: 'grid',
+  panelIds: [],
+  focusedId: null,
+  maximizedId: null,
+  sphereVisible: false,
+  gridColumns: 0,
+  startedIds: new Set(),
+
   newSessionOpen: false,
   settingsOpen: false,
   renamingId: null,
+  search: '',
+  sortKey: 'pinned',
+  selectedIds: new Set(),
 
   async init() {
-    const [sessions, settings] = await Promise.all([api.listSessions(), api.getSettings()])
-    // If the renderer reloaded while sessions are still running in the main
-    // process, re-attach panes to them so output keeps flowing. On a fresh
-    // launch persisted sessions load as `stopped`, so this set is empty and
-    // nothing is auto-started.
+    const [sessions, settings, layout] = await Promise.all([
+      api.listSessions(),
+      api.getSettings(),
+      api.getLayout()
+    ])
+    const ids = new Set(sessions.map((s) => s.id))
+    const panelIds = (layout.panelIds ?? []).filter((id) => ids.has(id))
+    const focusedId =
+      layout.focusedId && ids.has(layout.focusedId)
+        ? layout.focusedId
+        : (panelIds[0] ?? sessions[0]?.id ?? null)
+    // After a renderer reload, re-attach terminals to still-running sessions.
     const startedIds = new Set(sessions.filter((s) => s.status === 'running').map((s) => s.id))
     set({
       sessions,
       settings,
       ready: true,
-      startedIds,
-      activeId: sessions[0]?.id ?? null
+      mode: layout.mode ?? 'grid',
+      panelIds,
+      focusedId,
+      sphereVisible: Boolean(layout.sphereVisible),
+      gridColumns: layout.gridColumns ?? 0,
+      startedIds
     })
   },
 
@@ -92,14 +161,8 @@ export const useStore = create<AppState>()((set, get) => ({
         ? s.sessions.map((x) => (x.id === meta.id ? meta : x))
         : [...s.sessions, meta]
       const startedIds = new Set(s.startedIds)
-      // A running session needs a terminal pane; once started it keeps the pane
-      // (with scrollback) through stop/exit until explicitly removed.
       if (meta.status === 'running') startedIds.add(meta.id)
-      return {
-        sessions,
-        startedIds,
-        activeId: s.activeId ?? meta.id
-      }
+      return { sessions, startedIds, focusedId: s.focusedId ?? meta.id }
     })
   },
 
@@ -107,42 +170,21 @@ export const useStore = create<AppState>()((set, get) => ({
     terminals.writeSystem(id, `[process exited with code ${exitCode}]`)
   },
 
-  setActive(id) {
-    set({ activeId: id })
-  },
-
-  next() {
-    const { sessions, activeId } = get()
-    if (sessions.length === 0) return
-    const idx = sessions.findIndex((s) => s.id === activeId)
-    const nextIdx = (idx + 1 + sessions.length) % sessions.length
-    set({ activeId: sessions[nextIdx].id })
-  },
-
-  prev() {
-    const { sessions, activeId } = get()
-    if (sessions.length === 0) return
-    const idx = sessions.findIndex((s) => s.id === activeId)
-    const prevIdx = (idx - 1 + sessions.length) % sessions.length
-    set({ activeId: sessions[prevIdx].id })
-  },
-
-  async createSession(input) {
+  // ---- session actions ----
+  async createSession(input, target) {
     try {
       const meta = await api.createSession(input)
       get().applyStatus(meta)
-      set({ activeId: meta.id, newSessionOpen: false })
-      return meta
+      get().openInWorkspace(meta.id, target)
+      set({ newSessionOpen: false })
     } catch (err) {
       console.error('createSession failed:', err)
-      return null
     }
   },
 
   async start(id) {
     try {
-      const meta = await api.startSession(id)
-      get().applyStatus(meta)
+      get().applyStatus(await api.startSession(id))
     } catch (err) {
       console.error('start failed:', err)
     }
@@ -150,8 +192,7 @@ export const useStore = create<AppState>()((set, get) => ({
 
   async stop(id) {
     try {
-      const meta = await api.stopSession(id)
-      get().applyStatus(meta)
+      get().applyStatus(await api.stopSession(id))
     } catch (err) {
       console.error('stop failed:', err)
     }
@@ -160,8 +201,7 @@ export const useStore = create<AppState>()((set, get) => ({
   async restart(id) {
     try {
       terminals.writeSystem(id, '[restarting…]')
-      const meta = await api.restartSession(id)
-      get().applyStatus(meta)
+      get().applyStatus(await api.restartSession(id))
     } catch (err) {
       console.error('restart failed:', err)
     }
@@ -176,22 +216,22 @@ export const useStore = create<AppState>()((set, get) => ({
     terminals.dispose(id)
     set((s) => {
       const sessions = s.sessions.filter((x) => x.id !== id)
+      const panelIds = s.panelIds.filter((x) => x !== id)
       const startedIds = new Set(s.startedIds)
       startedIds.delete(id)
-      let activeId = s.activeId
-      if (activeId === id) {
-        activeId = sessions[0]?.id ?? null
-      }
-      return { sessions, startedIds, activeId }
+      const selectedIds = new Set(s.selectedIds)
+      selectedIds.delete(id)
+      const focusedId =
+        s.focusedId === id ? (panelIds[0] ?? sessions[0]?.id ?? null) : s.focusedId
+      const maximizedId = s.maximizedId === id ? null : s.maximizedId
+      return { sessions, panelIds, startedIds, selectedIds, focusedId, maximizedId }
     })
+    persistLayout()
   },
 
   requestRemove(id) {
     const session = get().sessions.find((s) => s.id === id)
     if (!session) return
-    // Removal is destructive: it kills the agent and discards scrollback.
-    // Confirm only when there is a running process to lose; stopped/exited
-    // sessions are removed without friction.
     if (session.status === 'running') {
       const ok = window.confirm(
         `Remove “${session.name}”?\n\nThis stops the running agent and discards its terminal output. This cannot be undone.`
@@ -203,8 +243,7 @@ export const useStore = create<AppState>()((set, get) => ({
 
   async rename(id, name) {
     try {
-      const meta = await api.renameSession(id, name)
-      get().applyStatus(meta)
+      get().applyStatus(await api.renameSession(id, name))
     } catch (err) {
       console.error('rename failed:', err)
     }
@@ -215,7 +254,7 @@ export const useStore = create<AppState>()((set, get) => ({
     try {
       const meta = await api.duplicateSession(id)
       get().applyStatus(meta)
-      set({ activeId: meta.id })
+      get().openInWorkspace(meta.id, 'grid')
     } catch (err) {
       console.error('duplicate failed:', err)
     }
@@ -223,32 +262,38 @@ export const useStore = create<AppState>()((set, get) => ({
 
   async update(id, patch) {
     try {
-      const meta = await api.updateSession(id, patch)
-      get().applyStatus(meta)
+      get().applyStatus(await api.updateSession(id, patch))
     } catch (err) {
       console.error('update failed:', err)
     }
   },
 
+  async setColor(id, color) {
+    await get().update(id, { color })
+  },
+
+  async togglePin(id) {
+    const s = get().sessions.find((x) => x.id === id)
+    if (s) await get().update(id, { pinned: !s.pinned })
+  },
+
   clearTerminal(id) {
-    const target = id ?? get().activeId
+    const target = id ?? get().focusedId
     if (target) terminals.clear(target)
   },
 
   async copyOutput(id) {
-    const target = id ?? get().activeId
+    const target = id ?? get().focusedId
     if (!target) return
-    const text = terminals.getText(target)
     try {
-      await navigator.clipboard.writeText(text)
+      await navigator.clipboard.writeText(terminals.getText(target))
     } catch (err) {
       console.error('copyOutput failed:', err)
     }
   },
 
   async openCwd(id) {
-    const target = id ?? get().activeId
-    if (!target) return
+    const target = id ?? get().focusedId
     const session = get().sessions.find((s) => s.id === target)
     if (!session) return
     try {
@@ -258,6 +303,100 @@ export const useStore = create<AppState>()((set, get) => ({
     }
   },
 
+  // ---- workspace actions ----
+  setMode(mode) {
+    set({ mode, maximizedId: null })
+    persistLayout()
+  },
+
+  focusSession(id) {
+    set((s) => {
+      const panelIds = s.panelIds.includes(id) ? s.panelIds : [...s.panelIds, id]
+      const mode: LayoutMode =
+        s.mode === 'sphere' || s.mode === 'overview' ? 'grid' : s.mode
+      return { panelIds, focusedId: id, mode, maximizedId: null }
+    })
+    terminals.focus(id)
+    persistLayout()
+  },
+
+  focusSessionLarge(id) {
+    set((s) => {
+      const panelIds = s.panelIds.includes(id) ? s.panelIds : [...s.panelIds, id]
+      return { panelIds, focusedId: id, mode: 'focus' as LayoutMode, maximizedId: null }
+    })
+    terminals.focus(id)
+    persistLayout()
+  },
+
+  openInWorkspace(id, target) {
+    if (target === 'background') {
+      // Keep it out of the visible panels; do not change the workspace.
+      persistLayout()
+      return
+    }
+    set((s) => {
+      const panelIds = s.panelIds.includes(id) ? s.panelIds : [...s.panelIds, id]
+      const mode: LayoutMode =
+        target === 'current' && (s.mode === 'sphere' || s.mode === 'overview')
+          ? 'grid'
+          : s.mode
+      return { panelIds, focusedId: id, mode }
+    })
+    persistLayout()
+  },
+
+  closePanel(id) {
+    set((s) => {
+      const panelIds = s.panelIds.filter((x) => x !== id)
+      const focusedId =
+        s.focusedId === id ? (panelIds[panelIds.length - 1] ?? null) : s.focusedId
+      const maximizedId = s.maximizedId === id ? null : s.maximizedId
+      return { panelIds, focusedId, maximizedId }
+    })
+    persistLayout()
+  },
+
+  setMaximized(id) {
+    set({ maximizedId: id })
+  },
+
+  toggleMaximize(id) {
+    set((s) => ({ maximizedId: s.maximizedId === id ? null : id }))
+  },
+
+  toggleSphere() {
+    set((s) => ({ sphereVisible: !s.sphereVisible }))
+    persistLayout()
+  },
+
+  setGridColumns(n) {
+    set({ gridColumns: Math.max(0, Math.min(6, Math.floor(n))) })
+    persistLayout()
+  },
+
+  next() {
+    const { panelIds, sessions, focusedId } = get()
+    const list = panelIds.length ? panelIds : sessions.map((s) => s.id)
+    if (!list.length) return
+    const idx = list.indexOf(focusedId ?? '')
+    get().focusSession(list[(idx + 1 + list.length) % list.length])
+  },
+
+  prev() {
+    const { panelIds, sessions, focusedId } = get()
+    const list = panelIds.length ? panelIds : sessions.map((s) => s.id)
+    if (!list.length) return
+    const idx = list.indexOf(focusedId ?? '')
+    get().focusSession(list[(idx - 1 + list.length) % list.length])
+  },
+
+  focusSlot(index) {
+    const id = get().panelIds[index]
+    if (id) get().focusSession(id)
+  },
+
+  // ---- ui actions ----
   openNewSession() {
     set({ newSessionOpen: true })
   },
@@ -273,13 +412,36 @@ export const useStore = create<AppState>()((set, get) => ({
   setRenaming(id) {
     set({ renamingId: id })
   },
+  setSearch(q) {
+    set({ search: q })
+  },
+  setSortKey(k) {
+    set({ sortKey: k })
+  },
+  toggleSelected(id, additive) {
+    set((s) => {
+      const selectedIds = additive ? new Set(s.selectedIds) : new Set<string>()
+      if (selectedIds.has(id)) selectedIds.delete(id)
+      else selectedIds.add(id)
+      return { selectedIds }
+    })
+  },
+  clearSelection() {
+    set({ selectedIds: new Set() })
+  },
 
   async saveSettings(patch) {
     try {
       const settings = await api.setSettings(patch)
       set({ settings })
+      terminals.applyOptionsAll(settings)
     } catch (err) {
       console.error('saveSettings failed:', err)
     }
   }
 }))
+
+/** Mode helper exported for components. */
+export function isTerminalMode(mode: LayoutMode): boolean {
+  return TERMINAL_MODES.includes(mode)
+}

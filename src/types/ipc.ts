@@ -12,6 +12,7 @@ import type {
   Settings,
   UpdateSessionPatch
 } from './session'
+import type { WorkspaceLayout } from './workspace'
 
 export const IPC = {
   // Request/response (ipcRenderer.invoke -> ipcMain.handle)
@@ -26,6 +27,8 @@ export const IPC = {
   SESSIONS_UPDATE: 'sessions:update',
   SETTINGS_GET: 'settings:get',
   SETTINGS_SET: 'settings:set',
+  LAYOUT_GET: 'layout:get',
+  LAYOUT_SET: 'layout:set',
   DIALOG_SELECT_DIR: 'dialog:selectDirectory',
   VALIDATE_DIR: 'fs:validateDir',
   SHELL_OPEN_PATH: 'shell:openPath',
@@ -71,6 +74,12 @@ export type MenuAction =
   | 'copy-output'
   | 'open-cwd'
   | 'open-settings'
+  | 'mode-grid'
+  | 'mode-focus'
+  | 'mode-split'
+  | 'mode-overview'
+  | 'mode-sphere'
+  | 'toggle-sphere'
 
 /**
  * The typed API surface available in the renderer as `window.agentAPI`.
@@ -99,6 +108,9 @@ export interface AgentAPI {
 
   getSettings(): Promise<Settings>
   setSettings(patch: Partial<Settings>): Promise<Settings>
+
+  getLayout(): Promise<WorkspaceLayout>
+  setLayout(patch: Partial<WorkspaceLayout>): Promise<WorkspaceLayout>
 
   /** Subscribe to PTY output. Returns an unsubscribe function. */
   onPtyData(cb: (e: PtyDataEvent) => void): () => void

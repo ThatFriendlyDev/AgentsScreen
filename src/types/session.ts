@@ -28,6 +28,10 @@ export interface SessionMeta {
   exitCode: number | null
   /** Human-readable error (command not found, invalid cwd, etc.). */
   errorMessage: string | null
+  /** Accent color (hex) used across the UI and the 3D sphere node. */
+  color: string
+  /** Whether the session is pinned/favorited (sorts first, kept visible). */
+  pinned: boolean
 }
 
 /** Input accepted when creating a new session. All fields optional → defaults applied. */
@@ -37,6 +41,8 @@ export interface CreateSessionInput {
   cwd?: string
   env?: Record<string, string>
   autoStart?: boolean
+  color?: string
+  pinned?: boolean
 }
 
 /** Fields that can be edited on an existing session. */
@@ -46,7 +52,23 @@ export interface UpdateSessionPatch {
   cwd?: string
   env?: Record<string, string>
   autoStart?: boolean
+  color?: string
+  pinned?: boolean
 }
+
+/** Curated palette of neon-ish accent colors offered in the UI. */
+export const ACCENT_COLORS = [
+  '#7aa2f7',
+  '#bb9af7',
+  '#7dcfff',
+  '#9ece6a',
+  '#e0af68',
+  '#ff9e64',
+  '#f7768e',
+  '#2ac3de'
+]
+
+export const DEFAULT_ACCENT = ACCENT_COLORS[0]
 
 /** Application-wide settings, persisted locally. */
 export interface Settings {

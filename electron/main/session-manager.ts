@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import * as nodePty from '@lydell/node-pty'
 import type { IPty } from '@lydell/node-pty'
 import { buildSpawnPlan, resolveCwd, resolveExecutable } from './spawn'
+import { ACCENT_COLORS, DEFAULT_ACCENT } from '../../src/types/session'
 import type {
   CreateSessionInput,
   SessionMeta,
@@ -117,7 +118,9 @@ export class SessionManager extends EventEmitter {
         createdAt,
         lastActiveAt: Number.isFinite(raw.lastActiveAt) ? raw.lastActiveAt : createdAt,
         exitCode: raw.exitCode ?? null,
-        errorMessage: status === 'error' ? raw.errorMessage ?? null : null
+        errorMessage: status === 'error' ? raw.errorMessage ?? null : null,
+        color: typeof raw.color === 'string' && raw.color ? raw.color : DEFAULT_ACCENT,
+        pinned: Boolean(raw.pinned)
       }
       this.sessions.set(meta.id, {
         meta,
@@ -144,7 +147,9 @@ export class SessionManager extends EventEmitter {
       createdAt: now,
       lastActiveAt: now,
       exitCode: null,
-      errorMessage: null
+      errorMessage: null,
+      color: (input.color ?? '').trim() || this.pickColor(),
+      pinned: Boolean(input.pinned)
     }
     this.sessions.set(meta.id, {
       meta,
@@ -290,7 +295,8 @@ export class SessionManager extends EventEmitter {
       command: src.command,
       cwd: src.cwd,
       env: { ...src.env },
-      autoStart: false
+      autoStart: false,
+      color: src.color
     })
   }
 
@@ -306,6 +312,8 @@ export class SessionManager extends EventEmitter {
     if (typeof patch.cwd === 'string') m.cwd = patch.cwd.trim() || homedir()
     if (patch.env) m.env = sanitizeEnv(patch.env)
     if (typeof patch.autoStart === 'boolean') m.autoStart = patch.autoStart
+    if (typeof patch.color === 'string' && patch.color.trim()) m.color = patch.color.trim()
+    if (typeof patch.pinned === 'boolean') m.pinned = patch.pinned
     this.emit('status', m)
     this.emit('persist')
     return m
@@ -373,6 +381,11 @@ export class SessionManager extends EventEmitter {
   }
 
   // ---- internals -----------------------------------------------------------
+
+  /** Pick the next accent color from the palette, cycling by session count. */
+  private pickColor(): string {
+    return ACCENT_COLORS[this.sessions.size % ACCENT_COLORS.length]
+  }
 
   private require(id: string): LiveSession {
     const live = this.sessions.get(id)

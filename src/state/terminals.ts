@@ -1,39 +1,148 @@
-import { Terminal } from '@xterm/xterm'
+import { Terminal, type ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
+import { WebLinksAddon } from '@xterm/addon-web-links'
 import type { Settings } from '../types/session'
 
-interface TerminalEntry {
+const THEME: ITheme = {
+  background: '#0d0e16',
+  foreground: '#c0caf5',
+  cursor: '#c0caf5',
+  cursorAccent: '#0d0e16',
+  selectionBackground: '#283457',
+  black: '#15161e',
+  red: '#f7768e',
+  green: '#9ece6a',
+  yellow: '#e0af68',
+  blue: '#7aa2f7',
+  magenta: '#bb9af7',
+  cyan: '#7dcfff',
+  white: '#a9b1d6',
+  brightBlack: '#414868',
+  brightRed: '#f7768e',
+  brightGreen: '#9ece6a',
+  brightYellow: '#e0af68',
+  brightBlue: '#7aa2f7',
+  brightMagenta: '#bb9af7',
+  brightCyan: '#7dcfff',
+  brightWhite: '#c0caf5'
+}
+
+interface Entry {
   term: Terminal
   fit: FitAddon
   search: SearchAddon
-  el: HTMLElement
+  /** DOM wrapper xterm is opened into; reparented between panels and the pool. */
+  el: HTMLDivElement
 }
 
 /**
- * Central registry of live xterm.js instances, keyed by session id.
+ * Registry of live xterm.js instances, keyed by session id.
  *
- * Terminals stay mounted for the life of a session (even when their tab is not
- * visible) so that scrollback and the running process are preserved while the
- * user switches between sessions. PTY output that arrives before a terminal is
- * registered (a brief startup race) is buffered and flushed on registration so
- * no output is lost.
+ * The key design point for the multi-panel workspace: each terminal's DOM
+ * element is created in plain JS (not by React) and is **reparented** between a
+ * panel container and a hidden "pool". This lets a terminal move between layout
+ * slots / modes without being recreated, so the process keeps running and
+ * scrollback is preserved. PTY output that arrives before a terminal is created
+ * is buffered and flushed on creation.
  */
 class TerminalRegistry {
-  private entries = new Map<string, TerminalEntry>()
+  private entries = new Map<string, Entry>()
   private pending = new Map<string, string[]>()
+  private pool: HTMLElement | null = null
 
-  register(id: string, entry: TerminalEntry): void {
+  /** Hidden container that holds detached terminals so they stay alive. */
+  private getPool(): HTMLElement {
+    if (!this.pool) {
+      const div = document.createElement('div')
+      div.setAttribute('aria-hidden', 'true')
+      Object.assign(div.style, {
+        position: 'absolute',
+        left: '-99999px',
+        top: '0',
+        width: '800px',
+        height: '600px',
+        overflow: 'hidden',
+        pointerEvents: 'none'
+      })
+      document.body.appendChild(div)
+      this.pool = div
+    }
+    return this.pool
+  }
+
+  /** Create the xterm instance for a session once; return its DOM element. */
+  ensure(id: string, settings: Settings): HTMLDivElement {
+    const existing = this.entries.get(id)
+    if (existing) return existing.el
+
+    const el = document.createElement('div')
+    el.className = 'xterm-wrapper'
+    this.getPool().appendChild(el)
+
+    const term = new Terminal({
+      fontSize: settings.fontSize,
+      fontFamily: settings.fontFamily,
+      scrollback: settings.scrollback,
+      cursorBlink: settings.cursorBlink,
+      allowProposedApi: true,
+      theme: THEME
+    })
+    const fit = new FitAddon()
+    const search = new SearchAddon()
+    term.loadAddon(fit)
+    term.loadAddon(search)
+    term.loadAddon(new WebLinksAddon())
+    term.open(el)
+
+    // Keystrokes → PTY.
+    term.onData((data) => window.agentAPI.write(id, data))
+
+    // Terminal copy/paste without stealing Ctrl+C (which must reach the PTY as
+    // SIGINT). Paste goes through xterm so bracketed-paste mode is honored.
+    term.attachCustomKeyEventHandler((e) => {
+      if (e.type !== 'keydown') return true
+      if (e.ctrlKey && e.shiftKey && e.code === 'KeyC') {
+        const sel = term.getSelection()
+        if (sel) void navigator.clipboard.writeText(sel)
+        return false
+      }
+      if (e.ctrlKey && e.shiftKey && e.code === 'KeyV') {
+        void navigator.clipboard.readText().then((t) => {
+          if (t) term.paste(t)
+        })
+        return false
+      }
+      return true
+    })
+
+    const entry: Entry = { term, fit, search, el }
     this.entries.set(id, entry)
+
     const buffered = this.pending.get(id)
     if (buffered) {
-      for (const chunk of buffered) entry.term.write(chunk)
+      for (const chunk of buffered) term.write(chunk)
       this.pending.delete(id)
     }
+    return el
   }
 
   has(id: string): boolean {
     return this.entries.has(id)
+  }
+
+  /** Move the terminal element into a visible panel container and fit it. */
+  attach(id: string, container: HTMLElement): void {
+    const entry = this.entries.get(id)
+    if (!entry) return
+    if (entry.el.parentElement !== container) container.appendChild(entry.el)
+  }
+
+  /** Park the terminal element back in the hidden pool (keeps it alive). */
+  detach(id: string): void {
+    const entry = this.entries.get(id)
+    if (!entry) return
+    this.getPool().appendChild(entry.el)
   }
 
   /** Route a chunk of PTY output to the matching terminal (buffer if not ready). */
@@ -48,12 +157,7 @@ class TerminalRegistry {
     }
   }
 
-  /**
-   * Write a styled system message (e.g. "process exited") into a terminal.
-   * Buffered like PTY output if the terminal has not registered yet, so notices
-   * emitted during a startup race (or for ultra-short-lived processes) are not
-   * lost — they flush in order when the pane mounts.
-   */
+  /** Write a styled system message; buffered until the terminal exists. */
   writeSystem(id: string, text: string): void {
     const chunk = `\r\n\x1b[2m${text}\x1b[0m\r\n`
     const entry = this.entries.get(id)
@@ -66,12 +170,10 @@ class TerminalRegistry {
     }
   }
 
-  /** Re-fit a terminal to its container. No-op if the element is not visible. */
+  /** Fit a terminal to its container; returns new dimensions or null if hidden. */
   fit(id: string): { cols: number; rows: number } | null {
     const entry = this.entries.get(id)
-    if (!entry) return null
-    // offsetParent is null when the element (or an ancestor) is display:none.
-    if (entry.el.offsetParent === null) return null
+    if (!entry || entry.el.offsetParent === null) return null
     try {
       entry.fit.fit()
     } catch {
@@ -88,20 +190,7 @@ class TerminalRegistry {
     this.entries.get(id)?.term.clear()
   }
 
-  hasSelection(id: string): boolean {
-    return this.entries.get(id)?.term.hasSelection() ?? false
-  }
-
-  getSelection(id: string): string {
-    return this.entries.get(id)?.term.getSelection() ?? ''
-  }
-
-  /**
-   * Extract the full scrollback buffer as plain text (for "Copy Output").
-   * Soft-wrapped rows (line.isWrapped) are re-joined into their original logical
-   * line so a long line that the terminal wrapped is copied as one line, not
-   * several.
-   */
+  /** Whole scrollback as text, rejoining soft-wrapped rows into logical lines. */
   getText(id: string): string {
     const entry = this.entries.get(id)
     if (!entry) return ''
@@ -111,9 +200,8 @@ class TerminalRegistry {
     for (let i = 0; i < buffer.length; i++) {
       const line = buffer.getLine(i)
       const text = line ? line.translateToString(false) : ''
-      if (i > 0 && line && line.isWrapped) {
-        current += text // continuation of the previous (soft-wrapped) row
-      } else {
+      if (i > 0 && line && line.isWrapped) current += text
+      else {
         if (i > 0) logical.push(current)
         current = text
       }
@@ -124,7 +212,6 @@ class TerminalRegistry {
     return trimmed.length ? trimmed.join('\n') + '\n' : ''
   }
 
-  /** Apply live setting changes (font, scrollback, cursor) to an instance. */
   applyOptions(id: string, settings: Settings): void {
     const entry = this.entries.get(id)
     if (!entry) return
@@ -134,7 +221,11 @@ class TerminalRegistry {
     entry.term.options.cursorBlink = settings.cursorBlink
   }
 
-  /** Dispose a terminal and drop all references (called when a session is removed). */
+  applyOptionsAll(settings: Settings): void {
+    for (const id of this.entries.keys()) this.applyOptions(id, settings)
+  }
+
+  /** Dispose a terminal entirely (called when a session is removed). */
   dispose(id: string): void {
     const entry = this.entries.get(id)
     if (entry) {
@@ -143,6 +234,7 @@ class TerminalRegistry {
       } catch {
         /* ignore */
       }
+      entry.el.remove()
       this.entries.delete(id)
     }
     this.pending.delete(id)

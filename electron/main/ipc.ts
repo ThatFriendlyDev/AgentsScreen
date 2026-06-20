@@ -16,6 +16,7 @@ import type {
   Settings,
   UpdateSessionPatch
 } from '../../src/types/session'
+import type { WorkspaceLayout } from '../../src/types/workspace'
 
 interface IpcContext {
   manager: SessionManager
@@ -62,6 +63,9 @@ export function registerIpc({ manager, store, getWindow }: IpcContext): void {
 
   handle(IPC.SETTINGS_GET, () => store.getSettings())
   handle(IPC.SETTINGS_SET, (_e, patch) => store.setSettings((patch ?? {}) as Partial<Settings>))
+
+  handle(IPC.LAYOUT_GET, () => store.getLayout())
+  handle(IPC.LAYOUT_SET, (_e, patch) => store.setLayout((patch ?? {}) as Partial<WorkspaceLayout>))
 
   handle(IPC.VALIDATE_DIR, (_e, path) => {
     const check = resolveCwd(String(path ?? ''))

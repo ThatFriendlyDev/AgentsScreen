@@ -21,6 +21,19 @@ export function buildAppMenu(send: (action: MenuAction) => void): void {
     name: MenuAction
   ): MenuItemConstructorOptions => ({ label, accelerator, click: () => send(name) })
 
+  // Like `action`, but the accelerator is displayed only (the renderer owns the
+  // actual key handling) so it never collides with terminal keys or double-fires.
+  const modeItem = (
+    label: string,
+    accelerator: string | undefined,
+    name: MenuAction
+  ): MenuItemConstructorOptions => ({
+    label,
+    accelerator,
+    registerAccelerator: false,
+    click: () => send(name)
+  })
+
   const template: MenuItemConstructorOptions[] = [
     ...(isMac
       ? [{ role: 'appMenu' as const }]
@@ -58,7 +71,7 @@ export function buildAppMenu(send: (action: MenuAction) => void): void {
         { type: 'separator' },
         action('Clear Terminal', 'CmdOrCtrl+Shift+K', 'clear-terminal'),
         action('Copy Output', 'CmdOrCtrl+Shift+U', 'copy-output'),
-        action('Open Working Directory', 'CmdOrCtrl+Shift+O', 'open-cwd'),
+        action('Open Working Directory', 'CmdOrCtrl+Shift+E', 'open-cwd'),
         { type: 'separator' },
         // Tab cycling is handled in the renderer (capture-phase keydown) because
         // Ctrl+Tab is not reliably deliverable as a menu accelerator. Shown here
@@ -75,6 +88,21 @@ export function buildAppMenu(send: (action: MenuAction) => void): void {
           registerAccelerator: false,
           click: () => send('prev-session')
         }
+      ]
+    },
+    {
+      label: 'Layout',
+      submenu: [
+        // Mode / cycle / slot accelerators are owned by the renderer
+        // (capture-phase keydown) so they work while a terminal is focused and
+        // never double-fire. Shown here for discoverability only.
+        modeItem('Grid', 'CmdOrCtrl+Shift+G', 'mode-grid'),
+        modeItem('Focus', 'CmdOrCtrl+Shift+F', 'mode-focus'),
+        modeItem('Split', undefined, 'mode-split'),
+        modeItem('Overview', undefined, 'mode-overview'),
+        modeItem('Sphere', 'CmdOrCtrl+Shift+O', 'mode-sphere'),
+        { type: 'separator' },
+        modeItem('Toggle Sphere Overlay', undefined, 'toggle-sphere')
       ]
     },
     {

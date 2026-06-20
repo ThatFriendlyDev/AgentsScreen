@@ -3,11 +3,14 @@ import { join } from 'node:path'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import type { SessionMeta, Settings } from '../../src/types/session'
 import { DEFAULT_SETTINGS } from '../../src/types/session'
+import type { WorkspaceLayout } from '../../src/types/workspace'
+import { DEFAULT_LAYOUT } from '../../src/types/workspace'
 
 interface PersistShape {
   version: number
   sessions: SessionMeta[]
   settings: Settings
+  layout: WorkspaceLayout
 }
 
 const FILE_NAME = 'agentscreens-state.json'
@@ -37,13 +40,19 @@ export class Store {
         return {
           version: 1,
           sessions: Array.isArray(raw.sessions) ? raw.sessions : [],
-          settings: { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) }
+          settings: { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) },
+          layout: { ...DEFAULT_LAYOUT, ...(raw.layout ?? {}) }
         }
       }
     } catch (err) {
       console.error('[store] Failed to read state, starting fresh:', err)
     }
-    return { version: 1, sessions: [], settings: { ...DEFAULT_SETTINGS } }
+    return {
+      version: 1,
+      sessions: [],
+      settings: { ...DEFAULT_SETTINGS },
+      layout: { ...DEFAULT_LAYOUT }
+    }
   }
 
   getSessions(): SessionMeta[] {
@@ -63,6 +72,16 @@ export class Store {
     this.data.settings = { ...this.data.settings, ...patch }
     this.scheduleSave()
     return this.data.settings
+  }
+
+  getLayout(): WorkspaceLayout {
+    return this.data.layout
+  }
+
+  setLayout(patch: Partial<WorkspaceLayout>): WorkspaceLayout {
+    this.data.layout = { ...this.data.layout, ...patch }
+    this.scheduleSave()
+    return this.data.layout
   }
 
   private scheduleSave(): void {

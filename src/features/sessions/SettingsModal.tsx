@@ -1,10 +1,14 @@
 import { useState } from 'react'
-import { useStore } from '../state/store'
-import { Modal } from './Modal'
-import { FolderIcon } from './Icons'
-import type { Settings } from '../types/session'
+import { useStore } from '../../state/store'
+import { Modal } from '../../components/Modal'
+import { FolderIcon } from '../../components/Icons'
+import type { Settings } from '../../types/session'
 
-/** Modal for editing app-wide settings (defaults + terminal appearance). */
+function clamp(n: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, n))
+}
+
+/** App-wide settings (defaults + terminal appearance). */
 export function SettingsModal(): React.JSX.Element {
   const settings = useStore((s) => s.settings)
   const closeSettings = useStore((s) => s.closeSettings)
@@ -89,7 +93,6 @@ export function SettingsModal(): React.JSX.Element {
               onChange={(e) => set('fontSize', Number(e.target.value))}
             />
           </label>
-
           <label className="field">
             <span className="field-label">Scrollback (lines)</span>
             <input
@@ -125,8 +128,4 @@ export function SettingsModal(): React.JSX.Element {
       </div>
     </Modal>
   )
-}
-
-function clamp(n: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, n))
 }

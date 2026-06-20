@@ -12,6 +12,7 @@ import type {
   Settings,
   UpdateSessionPatch
 } from '../../src/types/session'
+import type { WorkspaceLayout } from '../../src/types/workspace'
 
 /**
  * Helper to subscribe to a push channel and return an unsubscribe function,
@@ -48,6 +49,9 @@ const api: AgentAPI = {
 
   getSettings: () => ipcRenderer.invoke(IPC.SETTINGS_GET),
   setSettings: (patch: Partial<Settings>) => ipcRenderer.invoke(IPC.SETTINGS_SET, patch),
+
+  getLayout: () => ipcRenderer.invoke(IPC.LAYOUT_GET),
+  setLayout: (patch: Partial<WorkspaceLayout>) => ipcRenderer.invoke(IPC.LAYOUT_SET, patch),
 
   onPtyData: (cb: (e: PtyDataEvent) => void) => subscribe(IPC.PTY_DATA, cb),
   onPtyExit: (cb: (e: PtyExitEvent) => void) => subscribe(IPC.PTY_EXIT, cb),
