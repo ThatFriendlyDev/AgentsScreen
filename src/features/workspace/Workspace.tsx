@@ -152,7 +152,6 @@ function OverviewView({ sessions }: { sessions: SessionMeta[] }): React.JSX.Elem
             key={s.id}
             className="overview-card"
             style={{ ['--accent' as string]: s.color }}
-            onDoubleClick={() => focusSessionLarge(s.id)}
             onClick={() => focusSessionLarge(s.id)}
           >
             <div className="overview-card-head">

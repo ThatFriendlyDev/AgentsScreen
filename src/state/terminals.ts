@@ -145,35 +145,44 @@ class TerminalRegistry {
     this.getPool().appendChild(entry.el)
   }
 
+  /** Append a chunk to a session's pending buffer, capping its total size. */
+  private pushPending(id: string, chunk: string): void {
+    const buf = this.pending.get(id) ?? []
+    buf.push(chunk)
+    // Bound renderer memory for a session whose terminal never mounts.
+    const MAX = 256 * 1024
+    let total = 0
+    for (const c of buf) total += c.length
+    while (buf.length > 1 && total > MAX) total -= (buf.shift() as string).length
+    this.pending.set(id, buf)
+  }
+
   /** Route a chunk of PTY output to the matching terminal (buffer if not ready). */
   route(id: string, data: string): void {
     const entry = this.entries.get(id)
-    if (entry) {
-      entry.term.write(data)
-    } else {
-      const buf = this.pending.get(id) ?? []
-      buf.push(data)
-      this.pending.set(id, buf)
-    }
+    if (entry) entry.term.write(data)
+    else this.pushPending(id, data)
   }
 
   /** Write a styled system message; buffered until the terminal exists. */
   writeSystem(id: string, text: string): void {
     const chunk = `\r\n\x1b[2m${text}\x1b[0m\r\n`
     const entry = this.entries.get(id)
-    if (entry) {
-      entry.term.write(chunk)
-    } else {
-      const buf = this.pending.get(id) ?? []
-      buf.push(chunk)
-      this.pending.set(id, buf)
-    }
+    if (entry) entry.term.write(chunk)
+    else this.pushPending(id, chunk)
+  }
+
+  /** True while the terminal element is parked in the off-screen pool. */
+  private isPooled(entry: Entry): boolean {
+    return entry.el.parentElement === this.pool
   }
 
   /** Fit a terminal to its container; returns new dimensions or null if hidden. */
   fit(id: string): { cols: number; rows: number } | null {
     const entry = this.entries.get(id)
-    if (!entry || entry.el.offsetParent === null) return null
+    // Never fit a parked terminal — the pool has a fixed 800x600 box that would
+    // resize the real PTY to the wrong geometry.
+    if (!entry || this.isPooled(entry) || entry.el.offsetParent === null) return null
     try {
       entry.fit.fit()
     } catch {
@@ -183,7 +192,9 @@ class TerminalRegistry {
   }
 
   focus(id: string): void {
-    this.entries.get(id)?.term.focus()
+    const entry = this.entries.get(id)
+    // Don't steal focus into the off-screen pool.
+    if (entry && !this.isPooled(entry)) entry.term.focus()
   }
 
   clear(id: string): void {

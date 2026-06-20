@@ -25,9 +25,10 @@ export function TerminalMount({ sessionId }: { sessionId: string }): React.JSX.E
 
     const ro = new ResizeObserver(() => fitAndResize(sessionId))
     ro.observe(container)
-    requestAnimationFrame(() => fitAndResize(sessionId))
+    const raf = requestAnimationFrame(() => fitAndResize(sessionId))
 
     return () => {
+      cancelAnimationFrame(raf)
       ro.disconnect()
       // Park the terminal in the pool — it stays alive for its next slot.
       terminals.detach(sessionId)

@@ -62,6 +62,8 @@ interface AppState {
 
   // ---- workspace actions ----
   setMode(mode: LayoutMode): void
+  /** Focus a session without forcing a layout-mode change (sidebar / cycling). */
+  selectSession(id: string): void
   focusSession(id: string): void
   focusSessionLarge(id: string): void
   openInWorkspace(id: string, target: LayoutTarget): void
@@ -91,20 +93,43 @@ const TERMINAL_MODES: LayoutMode[] = ['grid', 'focus', 'split']
 
 // Debounced persistence of the durable layout bits.
 let layoutTimer: ReturnType<typeof setTimeout> | null = null
+
+function writeLayout(): void {
+  const s = useStore.getState()
+  // Normalize before writing: never persist panel ids for sessions that no
+  // longer exist, and keep focusedId inside the panel set.
+  const ids = new Set(s.sessions.map((x) => x.id))
+  const panelIds = s.panelIds.filter((id) => ids.has(id))
+  const focusedId =
+    s.focusedId && panelIds.includes(s.focusedId) ? s.focusedId : (panelIds[0] ?? null)
+  void api
+    .setLayout({
+      mode: s.mode,
+      panelIds,
+      focusedId,
+      sphereVisible: s.sphereVisible,
+      gridColumns: s.gridColumns
+    })
+    .catch((err) => console.error('persistLayout failed:', err))
+}
+
 function persistLayout(): void {
   if (layoutTimer) clearTimeout(layoutTimer)
-  layoutTimer = setTimeout(() => {
-    const s = useStore.getState()
-    void api
-      .setLayout({
-        mode: s.mode,
-        panelIds: s.panelIds,
-        focusedId: s.focusedId,
-        sphereVisible: s.sphereVisible,
-        gridColumns: s.gridColumns
-      })
-      .catch((err) => console.error('persistLayout failed:', err))
-  }, 300)
+  layoutTimer = setTimeout(writeLayout, 300)
+}
+
+/** Flush any pending layout immediately (e.g. when the window is closing). */
+export function flushLayout(): void {
+  if (layoutTimer) {
+    clearTimeout(layoutTimer)
+    layoutTimer = null
+  }
+  writeLayout()
+}
+
+// Ensure the latest layout reaches the main process even on a quick quit.
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushLayout)
 }
 
 export const useStore = create<AppState>()((set, get) => ({
@@ -162,7 +187,9 @@ export const useStore = create<AppState>()((set, get) => ({
         : [...s.sessions, meta]
       const startedIds = new Set(s.startedIds)
       if (meta.status === 'running') startedIds.add(meta.id)
-      return { sessions, startedIds, focusedId: s.focusedId ?? meta.id }
+      // Focus is owned by openInWorkspace / select / focus actions — a status
+      // event (incl. a background-created session) must not steal it.
+      return { sessions, startedIds }
     })
   },
 
@@ -222,10 +249,12 @@ export const useStore = create<AppState>()((set, get) => ({
       const selectedIds = new Set(s.selectedIds)
       selectedIds.delete(id)
       const focusedId =
-        s.focusedId === id ? (panelIds[0] ?? sessions[0]?.id ?? null) : s.focusedId
+        s.focusedId === id ? (panelIds[panelIds.length - 1] ?? null) : s.focusedId
       const maximizedId = s.maximizedId === id ? null : s.maximizedId
       return { sessions, panelIds, startedIds, selectedIds, focusedId, maximizedId }
     })
+    const f = get().focusedId
+    if (f) terminals.focus(f)
     persistLayout()
   },
 
@@ -309,11 +338,29 @@ export const useStore = create<AppState>()((set, get) => ({
     persistLayout()
   },
 
+  selectSession(id) {
+    // Focus a session and ensure it is open in the workspace, but DON'T change
+    // the layout mode (so clicking a sidebar row while in Sphere/Overview just
+    // highlights it rather than yanking you into Grid).
+    set((s) => {
+      let panelIds = s.panelIds.includes(id) ? s.panelIds : [...s.panelIds, id]
+      // Split renders only the first 4 panels — keep the focus target visible.
+      if (s.mode === 'split' && panelIds.indexOf(id) >= 4) {
+        panelIds = [id, ...panelIds.filter((x) => x !== id)]
+      }
+      return { panelIds, focusedId: id, maximizedId: null }
+    })
+    terminals.focus(id)
+    persistLayout()
+  },
+
   focusSession(id) {
     set((s) => {
-      const panelIds = s.panelIds.includes(id) ? s.panelIds : [...s.panelIds, id]
-      const mode: LayoutMode =
-        s.mode === 'sphere' || s.mode === 'overview' ? 'grid' : s.mode
+      let panelIds = s.panelIds.includes(id) ? s.panelIds : [...s.panelIds, id]
+      const mode: LayoutMode = s.mode === 'sphere' || s.mode === 'overview' ? 'grid' : s.mode
+      if (mode === 'split' && panelIds.indexOf(id) >= 4) {
+        panelIds = [id, ...panelIds.filter((x) => x !== id)]
+      }
       return { panelIds, focusedId: id, mode, maximizedId: null }
     })
     terminals.focus(id)
@@ -354,6 +401,8 @@ export const useStore = create<AppState>()((set, get) => ({
       const maximizedId = s.maximizedId === id ? null : s.maximizedId
       return { panelIds, focusedId, maximizedId }
     })
+    const f = get().focusedId
+    if (f) terminals.focus(f)
     persistLayout()
   },
 
@@ -376,24 +425,23 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   next() {
-    const { panelIds, sessions, focusedId } = get()
-    const list = panelIds.length ? panelIds : sessions.map((s) => s.id)
-    if (!list.length) return
-    const idx = list.indexOf(focusedId ?? '')
-    get().focusSession(list[(idx + 1 + list.length) % list.length])
+    // Cycle focus among the OPEN panels only (no surprise appends / mode flips).
+    const { panelIds, focusedId } = get()
+    if (!panelIds.length) return
+    const idx = panelIds.indexOf(focusedId ?? '')
+    get().selectSession(panelIds[(idx + 1 + panelIds.length) % panelIds.length])
   },
 
   prev() {
-    const { panelIds, sessions, focusedId } = get()
-    const list = panelIds.length ? panelIds : sessions.map((s) => s.id)
-    if (!list.length) return
-    const idx = list.indexOf(focusedId ?? '')
-    get().focusSession(list[(idx - 1 + list.length) % list.length])
+    const { panelIds, focusedId } = get()
+    if (!panelIds.length) return
+    const idx = panelIds.indexOf(focusedId ?? '')
+    get().selectSession(panelIds[(idx - 1 + panelIds.length) % panelIds.length])
   },
 
   focusSlot(index) {
     const id = get().panelIds[index]
-    if (id) get().focusSession(id)
+    if (id) get().selectSession(id)
   },
 
   // ---- ui actions ----

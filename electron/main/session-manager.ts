@@ -119,7 +119,7 @@ export class SessionManager extends EventEmitter {
         lastActiveAt: Number.isFinite(raw.lastActiveAt) ? raw.lastActiveAt : createdAt,
         exitCode: raw.exitCode ?? null,
         errorMessage: status === 'error' ? raw.errorMessage ?? null : null,
-        color: typeof raw.color === 'string' && raw.color ? raw.color : DEFAULT_ACCENT,
+        color: isAccentColor(raw.color) ? raw.color.trim() : DEFAULT_ACCENT,
         pinned: Boolean(raw.pinned)
       }
       this.sessions.set(meta.id, {
@@ -148,7 +148,7 @@ export class SessionManager extends EventEmitter {
       lastActiveAt: now,
       exitCode: null,
       errorMessage: null,
-      color: (input.color ?? '').trim() || this.pickColor(),
+      color: isAccentColor(input.color) ? input.color.trim() : this.pickColor(),
       pinned: Boolean(input.pinned)
     }
     this.sessions.set(meta.id, {
@@ -312,7 +312,7 @@ export class SessionManager extends EventEmitter {
     if (typeof patch.cwd === 'string') m.cwd = patch.cwd.trim() || homedir()
     if (patch.env) m.env = sanitizeEnv(patch.env)
     if (typeof patch.autoStart === 'boolean') m.autoStart = patch.autoStart
-    if (typeof patch.color === 'string' && patch.color.trim()) m.color = patch.color.trim()
+    if (isAccentColor(patch.color)) m.color = patch.color.trim()
     if (typeof patch.pinned === 'boolean') m.pinned = patch.pinned
     this.emit('status', m)
     this.emit('persist')
@@ -488,6 +488,13 @@ export class SessionManager extends EventEmitter {
     env.TERM = env.TERM || 'xterm-256color'
     return env
   }
+}
+
+/** Accept only a hex color (#rgb/#rrggbb) or a palette color as an accent. */
+function isAccentColor(c: unknown): c is string {
+  if (typeof c !== 'string') return false
+  const v = c.trim()
+  return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) || ACCENT_COLORS.includes(v)
 }
 
 /** Derive a default session name from the first token of the command. */

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import { DoubleSide, type Mesh, type MeshStandardMaterial } from 'three'
@@ -28,8 +28,27 @@ export function SessionNode({
 }): React.JSX.Element {
   const meshRef = useRef<Mesh>(null)
   const [hovered, setHovered] = useState(false)
+  const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const { session, position } = node
   const size = mini ? 0.14 : 0.2
+
+  // Drive the global cursor from `hovered` so React restores it on unmount
+  // (mode switch / session delete / overlay hide) — not just on pointer-out.
+  useEffect(() => {
+    if (!hovered) return
+    document.body.style.cursor = 'pointer'
+    return () => {
+      document.body.style.cursor = ''
+    }
+  }, [hovered])
+
+  // Clear any pending single-click timer on unmount.
+  useEffect(
+    () => () => {
+      if (clickTimer.current) clearTimeout(clickTimer.current)
+    },
+    []
+  )
 
   useFrame((state) => {
     const m = meshRef.current
@@ -54,18 +73,24 @@ export function SessionNode({
         onPointerOver={(e) => {
           e.stopPropagation()
           setHovered(true)
-          document.body.style.cursor = 'pointer'
         }}
-        onPointerOut={() => {
-          setHovered(false)
-          document.body.style.cursor = ''
-        }}
+        onPointerOut={() => setHovered(false)}
         onClick={(e) => {
           e.stopPropagation()
-          onSelect(session.id)
+          // Defer the single-click so a double-click can cancel it (avoids the
+          // select→open / grid-flash double fire).
+          if (clickTimer.current) clearTimeout(clickTimer.current)
+          clickTimer.current = setTimeout(() => {
+            clickTimer.current = null
+            onSelect(session.id)
+          }, 220)
         }}
         onDoubleClick={(e) => {
           e.stopPropagation()
+          if (clickTimer.current) {
+            clearTimeout(clickTimer.current)
+            clickTimer.current = null
+          }
           onOpen(session.id)
         }}
       >

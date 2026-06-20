@@ -38,6 +38,12 @@ async function run(wc) {
     )
     log('sidebar items', sidebarCount)
 
+    // Ensure Grid mode (persisted layout from a prior run may differ).
+    await wc.executeJavaScript(
+      `(() => { const b=[...document.querySelectorAll(".mode-btn")].find(x=>x.title==="Grid"); if(b) b.click(); })()`
+    )
+    await sleep(300)
+
     // Focus the running session → it should mount a live terminal panel.
     await wc.executeJavaScript(
       `(() => { const el=[...document.querySelectorAll(".session-item")].find(e=>e.textContent.includes("Live")); if(el) el.click(); })()`

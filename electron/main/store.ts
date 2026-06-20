@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import type { SessionMeta, Settings } from '../../src/types/session'
 import { DEFAULT_SETTINGS } from '../../src/types/session'
 import type { WorkspaceLayout } from '../../src/types/workspace'
-import { DEFAULT_LAYOUT } from '../../src/types/workspace'
+import { DEFAULT_LAYOUT, LAYOUT_MODES } from '../../src/types/workspace'
 
 interface PersistShape {
   version: number
@@ -37,11 +37,21 @@ export class Store {
     try {
       if (existsSync(this.file)) {
         const raw = JSON.parse(readFileSync(this.file, 'utf8'))
+        const rl = raw.layout ?? {}
+        const layout: WorkspaceLayout = {
+          mode: LAYOUT_MODES.includes(rl.mode) ? rl.mode : DEFAULT_LAYOUT.mode,
+          panelIds: Array.isArray(rl.panelIds)
+            ? rl.panelIds.filter((x: unknown) => typeof x === 'string')
+            : [],
+          focusedId: typeof rl.focusedId === 'string' ? rl.focusedId : null,
+          sphereVisible: Boolean(rl.sphereVisible),
+          gridColumns: Number.isFinite(rl.gridColumns) ? rl.gridColumns : 0
+        }
         return {
           version: 1,
           sessions: Array.isArray(raw.sessions) ? raw.sessions : [],
           settings: { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) },
-          layout: { ...DEFAULT_LAYOUT, ...(raw.layout ?? {}) }
+          layout
         }
       }
     } catch (err) {

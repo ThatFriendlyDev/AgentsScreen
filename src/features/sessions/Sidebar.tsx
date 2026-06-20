@@ -93,8 +93,9 @@ function SessionItem({ session }: { session: SessionMeta }): React.JSX.Element {
   const renamingId = useStore((s) => s.renamingId)
   const panelIds = useStore((s) => s.panelIds)
   const selectedIds = useStore((s) => s.selectedIds)
-  const focusSession = useStore((s) => s.focusSession)
+  const selectSession = useStore((s) => s.selectSession)
   const toggleSelected = useStore((s) => s.toggleSelected)
+  const clearSelection = useStore((s) => s.clearSelection)
   const setRenaming = useStore((s) => s.setRenaming)
   const rename = useStore((s) => s.rename)
   const start = useStore((s) => s.start)
@@ -116,13 +117,18 @@ function SessionItem({ session }: { session: SessionMeta }): React.JSX.Element {
       aria-selected={isFocused}
       tabIndex={0}
       onClick={(e) => {
-        if (e.ctrlKey || e.metaKey) toggleSelected(session.id, true)
-        else focusSession(session.id)
+        if (e.detail > 1) return // part of a double-click (rename) — ignore
+        if (e.ctrlKey || e.metaKey) {
+          toggleSelected(session.id, true)
+        } else {
+          clearSelection()
+          selectSession(session.id)
+        }
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
-          focusSession(session.id)
+          selectSession(session.id)
         }
       }}
     >

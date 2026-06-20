@@ -52,9 +52,25 @@ export function App(): React.JSX.Element {
 }
 
 /** Map native-menu/accelerator actions to store actions. */
+const MODAL_GUARDED: ReadonlySet<MenuAction> = new Set([
+  'stop-session',
+  'restart-session',
+  'rename-session',
+  'duplicate-session',
+  'close-session',
+  'clear-terminal',
+  'copy-output',
+  'open-cwd',
+  'next-session',
+  'prev-session'
+])
+
 function dispatchMenuAction(action: MenuAction): void {
   const s = useStore.getState()
   const target = s.focusedId
+  // Menu accelerators must honor the same modal/rename guard the renderer
+  // keyboard shortcuts do, for session-mutating/navigation actions.
+  if ((s.newSessionOpen || s.settingsOpen || s.renamingId) && MODAL_GUARDED.has(action)) return
   switch (action) {
     case 'new-session':
       s.openNewSession()

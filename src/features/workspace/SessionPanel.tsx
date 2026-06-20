@@ -34,7 +34,7 @@ export function SessionPanel({
   const renamingId = useStore((s) => s.renamingId)
   const started = useStore((s) => s.startedIds).has(session.id)
 
-  const focusSession = useStore((s) => s.focusSession)
+  const selectSession = useStore((s) => s.selectSession)
   const start = useStore((s) => s.start)
   const stop = useStore((s) => s.stop)
   const restart = useStore((s) => s.restart)
@@ -59,7 +59,7 @@ export function SessionPanel({
     <div
       className={`panel ${isFocused ? 'focused' : ''}`}
       style={{ ['--accent' as string]: session.color }}
-      onMouseDown={() => focusSession(session.id)}
+      onMouseDown={() => selectSession(session.id)}
     >
       <div className="panel-titlebar">
         <span className="panel-accent" />
