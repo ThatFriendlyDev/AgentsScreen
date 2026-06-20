@@ -22,7 +22,9 @@ function badgeFor(session: SessionMeta, state: ActivityState): string {
 export const SpherePanel = forwardRef<HTMLDivElement, { session: SessionMeta; center?: boolean }>(
   function SpherePanel({ session, center = false }, ref) {
     const started = useStore((s) => s.startedIds).has(session.id)
-    const focused = useStore((s) => s.focusedId) === session.id
+    const focusedId = useStore((s) => s.focusedId)
+    // The center card is the de-facto selected session even if focusedId is stale.
+    const focused = center || focusedId === session.id
     const { state } = useSessionActivity(session)
     const badge = badgeFor(session, state)
 

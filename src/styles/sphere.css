@@ -318,6 +318,7 @@
   background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 30%, transparent));
 }
 .details-output {
+  margin: 0;
   font: 11px / 1.45 var(--font-mono);
   height: 200px;
   overflow-y: auto;
@@ -326,6 +327,9 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
 }
 .details-actions {
   display: grid;

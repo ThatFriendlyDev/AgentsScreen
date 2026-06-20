@@ -228,8 +228,13 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   applyStatus(meta) {
+    const prev = get().sessions.find((x) => x.id === meta.id)
+    // Reset per-run byte counters when a session transitions into running so
+    // the token estimate reflects this run (like PID / Started).
+    if (meta.status === 'running' && prev?.status !== 'running') {
+      activity.resetCounters(meta.id)
+    }
     set((s) => {
-      const prev = s.sessions.find((x) => x.id === meta.id)
       const sessions = prev
         ? s.sessions.map((x) => (x.id === meta.id ? meta : x))
         : [...s.sessions, meta]

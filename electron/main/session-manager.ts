@@ -419,6 +419,9 @@ export class SessionManager extends EventEmitter {
     live.exitDisposable = null
     live.pty = null
     live.ptyPid = null
+    // The live PID is meaningless once the handle is gone; clearing it here
+    // covers every teardown path (stop-catch, killAndWait timeout/catch, fail).
+    live.meta.pid = null
   }
 
   /**

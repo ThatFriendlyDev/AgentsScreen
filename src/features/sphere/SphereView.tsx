@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../../state/store'
 import { SpherePanel } from './SpherePanel'
 import { SessionDetails } from './SessionDetails'
@@ -48,15 +48,42 @@ export function SphereView(): React.JSX.Element {
 
   const panelRefs = useRef(new Map<string, HTMLDivElement>())
   const rot = useRef({ rx: -0.06, ry: 0 })
-  const dragging = useRef<{ x: number; y: number; moved: boolean } | null>(null)
+  const dragging = useRef<{ x: number; y: number; downX: number; downY: number; moved: boolean } | null>(
+    null
+  )
   const resumeAt = useRef(0)
   const frame = useRef<{ panels: { id: string; slot: Slot }[]; radius: number }>({
     panels: [],
     radius
   })
-  frame.current = {
-    panels: orbit.map((s, i) => ({ id: s.id, slot: slots[i] ?? { lon: 0, lat: 0 } })),
-    radius
+
+  // Keep the rAF loop's view of the layout in sync with the committed tree
+  // (set in a layout effect rather than during render).
+  useLayoutEffect(() => {
+    frame.current = {
+      panels: orbit.map((s, i) => ({ id: s.id, slot: slots[i] ?? { lon: 0, lat: 0 } })),
+      radius
+    }
+  }, [orbit, slots, radius])
+
+  // Re-clamp pitch when switching sub-mode (the front hemisphere is limited).
+  useEffect(() => {
+    const lim = subMode === 'front' ? 0.5 : 1.3
+    rot.current.rx = Math.max(-lim, Math.min(lim, rot.current.rx))
+  }, [subMode])
+
+  // Stable per-id ref callbacks so the panel map isn't churned every render.
+  const refCbs = useRef(new Map<string, (el: HTMLDivElement | null) => void>())
+  const panelRef = (id: string) => {
+    let cb = refCbs.current.get(id)
+    if (!cb) {
+      cb = (el) => {
+        if (el) panelRefs.current.set(id, el)
+        else panelRefs.current.delete(id)
+      }
+      refCbs.current.set(id, cb)
+    }
+    return cb
   }
 
   // Animation loop: mutate panel transforms directly (no React re-render).
@@ -82,7 +109,7 @@ export function SphereView(): React.JSX.Element {
   }, [])
 
   const onPointerDown = (e: React.PointerEvent) => {
-    dragging.current = { x: e.clientX, y: e.clientY, moved: false }
+    dragging.current = { x: e.clientX, y: e.clientY, downX: e.clientX, downY: e.clientY, moved: false }
     e.currentTarget.setPointerCapture?.(e.pointerId)
   }
   const onPointerMove = (e: React.PointerEvent) => {
@@ -95,7 +122,7 @@ export function SphereView(): React.JSX.Element {
     rot.current.ry += dx * 0.006
     const lim = subMode === 'front' ? 0.5 : 1.3
     rot.current.rx = Math.max(-lim, Math.min(lim, rot.current.rx - dy * 0.006))
-    if (Math.abs(dx) + Math.abs(dy) > 2) d.moved = true
+    if (Math.hypot(e.clientX - d.downX, e.clientY - d.downY) > 5) d.moved = true
   }
   const endDrag = (e: React.PointerEvent) => {
     const d = dragging.current
@@ -105,7 +132,8 @@ export function SphereView(): React.JSX.Element {
       const id = (e.target as HTMLElement)
         .closest('[data-session-id]')
         ?.getAttribute('data-session-id')
-      if (id) selectSession(id)
+      // Ignore clicks on the already-centered card.
+      if (id && id !== selected?.id) selectSession(id)
     }
   }
   const onDoubleClick = (e: React.MouseEvent) => {
@@ -151,14 +179,7 @@ export function SphereView(): React.JSX.Element {
           <SphereGrid />
           <div className="sphere-orbits">
             {orbit.map((s) => (
-              <SpherePanel
-                key={s.id}
-                session={s}
-                ref={(el) => {
-                  if (el) panelRefs.current.set(s.id, el)
-                  else panelRefs.current.delete(s.id)
-                }}
-              />
+              <SpherePanel key={s.id} session={s} ref={panelRef(s.id)} />
             ))}
           </div>
           <div className="sphere-center-wrap">

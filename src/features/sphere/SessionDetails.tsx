@@ -88,7 +88,7 @@ export function SessionDetails({ session }: { session: SessionMeta }): React.JSX
         <Row label="Status" value={statusSummary(session, state)} />
         <Row
           label="Tokens (est.)"
-          value={`${fmtK(activity.inputBytes(session.id))} in / ${fmtK(activity.bytes(session.id))} out`}
+          value={`${fmtK(activity.inputBytes(session.id))} in / ${fmtK(activity.printableBytes(session.id))} out`}
         />
       </dl>
 
@@ -99,17 +99,7 @@ export function SessionDetails({ session }: { session: SessionMeta }): React.JSX
         <span>Recent Output</span>
         {isRunning && <span className="live-dot">● Live</span>}
       </div>
-      <div className="details-output">
-        {lines.length ? (
-          lines.map((l, i) => (
-            <div className="preview-line" key={i}>
-              {l || ' '}
-            </div>
-          ))
-        ) : (
-          <div className="preview-empty">no output yet</div>
-        )}
-      </div>
+      <pre className="details-output">{lines.length ? lines.join('\n') : 'no output yet'}</pre>
 
       <div className="details-actions">
         <button className="btn btn-primary" onClick={() => focusSessionLarge(session.id)}>

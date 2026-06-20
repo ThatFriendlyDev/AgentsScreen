@@ -7,12 +7,14 @@ const ACTIVE_MS = 1800
 const IDLE_MS = 12000
 /** Rolling preview buffer depth (lines). */
 const MAX_LINES = 60
-const EMPTY_HISTORY: number[] = []
+const EMPTY_HISTORY: readonly number[] = Object.freeze([])
 
 interface Meta {
   lastOutputAt: number
   unread: number
   bytes: number
+  /** Visible output bytes (escape/control sequences stripped) for the estimate. */
+  printableBytes: number
   /** Bytes the user has typed into this session (for token estimate). */
   inputBytes: number
   /** Per-second output-byte deltas, for the activity sparkline. */
@@ -69,6 +71,7 @@ class SessionActivity {
         lastOutputAt: 0,
         unread: 0,
         bytes: 0,
+        printableBytes: 0,
         inputBytes: 0,
         history: [],
         lastSampledBytes: 0,
@@ -114,6 +117,7 @@ class SessionActivity {
       .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '') // CSI (colors, cursor moves)
       .replace(/\t/g, '  ')
 
+    m.printableBytes += clean.length
     for (let i = 0; i < clean.length; i++) {
       const ch = clean[i]
       const code = clean.charCodeAt(i)
@@ -176,14 +180,28 @@ class SessionActivity {
   inputBytes(id: string): number {
     return this.map.get(id)?.inputBytes ?? 0
   }
+  printableBytes(id: string): number {
+    return this.map.get(id)?.printableBytes ?? 0
+  }
 
   /** Record bytes the user typed into a session (for the token estimate). */
   recordInput(id: string, len: number): void {
     this.ensure(id).inputBytes += len
   }
 
+  /** Reset per-run counters (called when a session (re)starts) — keeps history. */
+  resetCounters(id: string): void {
+    const m = this.map.get(id)
+    if (m) {
+      m.bytes = 0
+      m.printableBytes = 0
+      m.inputBytes = 0
+      m.lastSampledBytes = 0
+    }
+  }
+
   /** Per-second output-byte history for the sparkline (most recent last). */
-  history(id: string): number[] {
+  history(id: string): readonly number[] {
     return this.map.get(id)?.history ?? EMPTY_HISTORY
   }
 
