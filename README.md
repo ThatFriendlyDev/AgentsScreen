@@ -132,6 +132,13 @@ Switch views from the toolbar (or the **Layout** menu / shortcuts):
 - **Focus** — one large interactive terminal plus a rail of readable previews of
   the other sessions; click a preview to switch.
 - **Split** — up to four terminals as equal side-by-side columns.
+- **Sphere** — readable live terminal cards wrapped around a glowing wireframe
+  globe (CSS 3D, no WebGL). The selected session is the large center card; the
+  others orbit it with depth. **Drag** to rotate, **scroll** to zoom, **click** a
+  card to select, **double-click** to focus; sub-modes **Front Hemisphere / Full
+  Sphere / Orbit Ring**. A right-hand **Session Details** panel shows the selected
+  session's PID, command, working dir, started/last-activity, status, estimated
+  tokens, an activity sparkline, and a live output log with quick actions.
 - **Logs** — a chronological feed of lifecycle events (created / started /
   stopped / exited / error) across all sessions; click a row to focus it.
 
@@ -192,6 +199,7 @@ src/
     sessions/  Sidebar, New Session + Settings modals, ColorPicker
     dashboard/ Mission Control: DashboardView, SessionCard, TerminalPreview, ActivityBadge
     workspace/ Grid/Focus/Split workspaces, SessionPanel, TerminalMount
+    sphere/    Sphere view: SphereView, SpherePanel, SessionDetails, ActivityChart
     logs/      Activity log view
   styles/      Dark / neon theme
 docs/          Design spec
