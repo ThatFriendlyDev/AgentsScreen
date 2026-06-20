@@ -85,8 +85,11 @@ export function TerminalPane({
         return false
       }
       if (e.ctrlKey && e.shiftKey && e.code === 'KeyV') {
+        // Paste via xterm so bracketed-paste mode is honored and newlines are
+        // normalized — a multi-line paste is delivered as a block, not as a
+        // sequence of submitted commands.
         void navigator.clipboard.readText().then((text) => {
-          if (text) window.agentAPI.write(sessionId, text)
+          if (text) term.paste(text)
         })
         return false
       }

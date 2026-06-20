@@ -79,7 +79,11 @@ function isFile(p: string): boolean {
  * command name, so `claude` would otherwise fail to spawn even though
  * `claude.exe` is on PATH. Returns null if nothing matches → command not found.
  */
-export function resolveExecutable(file: string, env: Record<string, string>): string | null {
+export function resolveExecutable(
+  file: string,
+  env: Record<string, string>,
+  cwd: string
+): string | null {
   const isWin = process.platform === 'win32'
   const exts = isWin
     ? (getEnvVar(env, 'PATHEXT') || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)
@@ -91,9 +95,10 @@ export function resolveExecutable(file: string, env: Record<string, string>): st
     return alreadyHasExt ? [base] : [base, ...exts.map((e) => base + e)]
   }
 
-  // Explicit path (absolute or contains a separator): resolve directly.
+  // Explicit path (absolute or contains a separator): resolve directly, with
+  // relative paths anchored to the session's working directory.
   if (isAbsolute(file) || file.includes('/') || file.includes('\\')) {
-    const base = isAbsolute(file) ? file : resolvePath(file)
+    const base = isAbsolute(file) ? file : resolvePath(cwd, file)
     return candidatesFor(base).find(isFile) ?? null
   }
 

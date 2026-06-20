@@ -41,10 +41,14 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.ctrlKey && (e.key === 'Tab' || e.code === 'Tab')) {
+        const st = useStore.getState()
+        // Don't cycle sessions while a modal or inline rename is active — let
+        // Tab behave normally for those surfaces.
+        if (st.newSessionOpen || st.settingsOpen || st.renamingId) return
         e.preventDefault()
         e.stopPropagation()
-        if (e.shiftKey) useStore.getState().prev()
-        else useStore.getState().next()
+        if (e.shiftKey) st.prev()
+        else st.next()
       }
     }
     window.addEventListener('keydown', handler, true)
@@ -86,7 +90,7 @@ function dispatchMenuAction(action: MenuAction): void {
       s.prev()
       break
     case 'close-session':
-      if (active) s.remove(active)
+      if (active) s.requestRemove(active)
       break
     case 'stop-session':
       if (active) s.stop(active)

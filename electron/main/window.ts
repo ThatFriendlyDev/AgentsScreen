@@ -2,6 +2,17 @@ import { BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 
 /**
+ * True if a URL belongs to our own renderer: the Vite dev server in development,
+ * or a `file://` URL (the built renderer) in production. Used to lock down
+ * navigation and to validate the sender of privileged IPC messages.
+ */
+export function isAppUrl(url: string): boolean {
+  const devServerUrl = process.env['ELECTRON_RENDERER_URL']
+  if (devServerUrl) return url.startsWith(devServerUrl)
+  return url.startsWith('file://')
+}
+
+/**
  * Create the main application window with a hardened renderer:
  * context isolation on, node integration off, sandboxed. The renderer can only
  * reach the main process through the typed preload bridge.
@@ -35,6 +46,13 @@ export function createMainWindow(): BrowserWindow {
     }
     return { action: 'deny' }
   })
+
+  // Lock down navigation: the renderer must never leave its own origin (which
+  // would let untrusted content inherit the privileged preload bridge).
+  win.webContents.on('will-navigate', (event, url) => {
+    if (!isAppUrl(url)) event.preventDefault()
+  })
+  win.webContents.on('will-attach-webview', (event) => event.preventDefault())
 
   // In dev, electron-vite serves the renderer over HTTP with HMR; in production
   // we load the built file.

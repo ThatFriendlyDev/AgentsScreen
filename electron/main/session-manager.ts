@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import * as nodePty from '@lydell/node-pty'
 import type { IPty } from '@lydell/node-pty'
@@ -12,6 +13,9 @@ import type {
 
 const DEFAULT_COLS = 80
 const DEFAULT_ROWS = 24
+// How long to wait for a killed PTY to actually report exit before force-killing
+// its process tree and giving up the wait (so restart() can never hang forever).
+const KILL_TIMEOUT_MS = 2500
 
 /**
  * Internal record pairing the persisted metadata with the live PTY handle and
@@ -22,6 +26,11 @@ const DEFAULT_ROWS = 24
 interface LiveSession {
   meta: SessionMeta
   pty: IPty | null
+  /**
+   * OS pid of the spawned process, retained separately so we can hard-kill its
+   * whole tree (Windows `taskkill /T`) even after `pty` has been nulled.
+   */
+  ptyPid: number | null
   /**
    * True while we are intentionally tearing down the process (stop / restart /
    * remove) so the exit handler can report `stopped` rather than `exited`.
@@ -66,7 +75,7 @@ export class SessionManager extends EventEmitter {
   list(): SessionMeta[] {
     return [...this.sessions.values()]
       .map((s) => s.meta)
-      .sort((a, b) => a.createdAt - b.createdAt)
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0))
   }
 
   getMeta(id: string): SessionMeta | undefined {
@@ -79,18 +88,41 @@ export class SessionManager extends EventEmitter {
    * `stopped` so the user can explicitly restart it.
    */
   loadFromStore(metas: SessionMeta[]): void {
+    if (!Array.isArray(metas)) return
     for (const raw of metas) {
+      // Defend against corrupt / hand-edited / older-format state files: skip
+      // entries with no usable id (a missing/duplicate id would collide in the
+      // map) and supply safe defaults for every field rather than spreading raw.
+      if (!raw || typeof raw.id !== 'string' || !raw.id) continue
+      if (this.sessions.has(raw.id)) continue
+
+      const createdAt = Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now()
+      const command = (raw.command ?? '').trim() || this.defaultCommand
+      // A persisted session is never live at startup → coerce running→stopped.
+      const status =
+        raw.status === 'running'
+          ? 'stopped'
+          : raw.status === 'exited' || raw.status === 'error' || raw.status === 'stopped'
+            ? raw.status
+            : 'stopped'
+
       const meta: SessionMeta = {
-        ...raw,
-        // A persisted session is never live at startup.
-        status: raw.status === 'running' ? 'stopped' : raw.status,
-        env: raw.env ?? {},
+        id: raw.id,
+        name: (raw.name ?? '').trim() || deriveName(command),
+        command,
+        cwd: (raw.cwd ?? '').trim() || homedir(),
+        env: sanitizeEnv(raw.env),
+        autoStart: Boolean(raw.autoStart),
+        status,
+        createdAt,
+        lastActiveAt: Number.isFinite(raw.lastActiveAt) ? raw.lastActiveAt : createdAt,
         exitCode: raw.exitCode ?? null,
-        errorMessage: raw.status === 'error' ? raw.errorMessage ?? null : null
+        errorMessage: status === 'error' ? raw.errorMessage ?? null : null
       }
       this.sessions.set(meta.id, {
         meta,
         pty: null,
+        ptyPid: null,
         stopping: false,
         dataDisposable: null,
         exitDisposable: null
@@ -117,6 +149,7 @@ export class SessionManager extends EventEmitter {
     this.sessions.set(meta.id, {
       meta,
       pty: null,
+      ptyPid: null,
       stopping: false,
       dataDisposable: null,
       exitDisposable: null
@@ -147,8 +180,9 @@ export class SessionManager extends EventEmitter {
     const env = this.buildEnv(live.meta.env)
 
     // Resolve to a concrete executable path up front (handles Windows PATHEXT,
-    // which node-pty does not do for a bare command name).
-    const executable = resolveExecutable(plan.file, env)
+    // which node-pty does not do for a bare command name). Relative paths
+    // resolve against the session's working directory, not the app's.
+    const executable = resolveExecutable(plan.file, env, check.dir)
     if (!executable) {
       return this.fail(
         live,
@@ -170,6 +204,7 @@ export class SessionManager extends EventEmitter {
     }
 
     live.pty = proc
+    live.ptyPid = proc.pid
     live.stopping = false
     live.meta.status = 'running'
     live.meta.exitCode = null
@@ -211,10 +246,15 @@ export class SessionManager extends EventEmitter {
       return live.meta
     }
     live.stopping = true
+    const pid = live.ptyPid
     try {
       live.pty.kill()
+      // Also reap the whole process tree on Windows; node-pty does not always
+      // kill detached grandchildren (e.g. MCP servers, background daemons).
+      this.hardKillTree(pid)
     } catch {
-      // If kill throws the process is already gone; force-clean up.
+      // If kill throws the process may still be alive; force-kill, then clean up.
+      this.hardKillTree(pid)
       this.disposePty(live)
       live.meta.status = 'stopped'
       this.emit('status', live.meta)
@@ -277,11 +317,13 @@ export class SessionManager extends EventEmitter {
     if (!live) return
     if (live.pty) {
       live.stopping = true
+      const pid = live.ptyPid
       try {
         live.pty.kill()
       } catch {
         /* ignore */
       }
+      this.hardKillTree(pid)
     }
     // Drop listeners immediately so no late events fire for a removed session.
     this.disposePty(live)
@@ -317,11 +359,14 @@ export class SessionManager extends EventEmitter {
     for (const live of this.sessions.values()) {
       if (live.pty) {
         live.stopping = true
+        const pid = live.ptyPid
         try {
           live.pty.kill()
         } catch {
           /* ignore */
         }
+        // Synchronous so the whole tree is reaped before the app exits.
+        this.hardKillTree(pid)
         this.disposePty(live)
       }
     }
@@ -353,6 +398,21 @@ export class SessionManager extends EventEmitter {
     live.dataDisposable = null
     live.exitDisposable = null
     live.pty = null
+    live.ptyPid = null
+  }
+
+  /**
+   * Hard-kill a process and its entire child tree by OS pid. On Windows this
+   * uses `taskkill /T /F`, which reaps grandchildren (e.g. MCP servers) that the
+   * conpty console-process list can miss. No-op on non-Windows / invalid pid.
+   */
+  private hardKillTree(pid: number | null): void {
+    if (process.platform !== 'win32' || !pid || pid <= 0) return
+    try {
+      spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' })
+    } catch {
+      /* process already gone — ignore */
+    }
   }
 
   /**
@@ -368,18 +428,37 @@ export class SessionManager extends EventEmitter {
       }
       live.stopping = true
       const proc = live.pty
+      const pid = live.ptyPid
+      let settled = false
+      let timer: ReturnType<typeof setTimeout>
+      const done = (): void => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resolve()
+      }
       // The manager's own onExit handler (registered in start) runs first and
       // tears down state; this one-shot listener simply unblocks the restart.
       const disposable = proc.onExit(() => {
         disposable.dispose()
-        resolve()
+        done()
       })
-      try {
-        proc.kill()
-      } catch {
+      // Bounded wait: if the PTY never reports exit (e.g. a wedged conpty),
+      // force-kill the tree and proceed so restart() can never hang forever.
+      timer = setTimeout(() => {
+        this.hardKillTree(pid)
         disposable.dispose()
         this.disposePty(live)
-        resolve()
+        done()
+      }, KILL_TIMEOUT_MS)
+      try {
+        proc.kill()
+        this.hardKillTree(pid)
+      } catch {
+        this.hardKillTree(pid)
+        disposable.dispose()
+        this.disposePty(live)
+        done()
       }
     })
   }

@@ -39,6 +39,8 @@ interface AppState {
   stop(id: string): Promise<void>
   restart(id: string): Promise<void>
   remove(id: string): Promise<void>
+  /** Remove with a confirmation prompt when a running agent would be lost. */
+  requestRemove(id: string): void
   rename(id: string, name: string): Promise<void>
   duplicate(id: string): Promise<void>
   update(id: string, patch: UpdateSessionPatch): Promise<void>
@@ -69,10 +71,16 @@ export const useStore = create<AppState>()((set, get) => ({
 
   async init() {
     const [sessions, settings] = await Promise.all([api.listSessions(), api.getSettings()])
+    // If the renderer reloaded while sessions are still running in the main
+    // process, re-attach panes to them so output keeps flowing. On a fresh
+    // launch persisted sessions load as `stopped`, so this set is empty and
+    // nothing is auto-started.
+    const startedIds = new Set(sessions.filter((s) => s.status === 'running').map((s) => s.id))
     set({
       sessions,
       settings,
       ready: true,
+      startedIds,
       activeId: sessions[0]?.id ?? null
     })
   },
@@ -132,23 +140,39 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   async start(id) {
-    const meta = await api.startSession(id)
-    get().applyStatus(meta)
+    try {
+      const meta = await api.startSession(id)
+      get().applyStatus(meta)
+    } catch (err) {
+      console.error('start failed:', err)
+    }
   },
 
   async stop(id) {
-    const meta = await api.stopSession(id)
-    get().applyStatus(meta)
+    try {
+      const meta = await api.stopSession(id)
+      get().applyStatus(meta)
+    } catch (err) {
+      console.error('stop failed:', err)
+    }
   },
 
   async restart(id) {
-    terminals.writeSystem(id, '[restarting…]')
-    const meta = await api.restartSession(id)
-    get().applyStatus(meta)
+    try {
+      terminals.writeSystem(id, '[restarting…]')
+      const meta = await api.restartSession(id)
+      get().applyStatus(meta)
+    } catch (err) {
+      console.error('restart failed:', err)
+    }
   },
 
   async remove(id) {
-    await api.removeSession(id)
+    try {
+      await api.removeSession(id)
+    } catch (err) {
+      console.error('remove failed:', err)
+    }
     terminals.dispose(id)
     set((s) => {
       const sessions = s.sessions.filter((x) => x.id !== id)
@@ -162,21 +186,48 @@ export const useStore = create<AppState>()((set, get) => ({
     })
   },
 
+  requestRemove(id) {
+    const session = get().sessions.find((s) => s.id === id)
+    if (!session) return
+    // Removal is destructive: it kills the agent and discards scrollback.
+    // Confirm only when there is a running process to lose; stopped/exited
+    // sessions are removed without friction.
+    if (session.status === 'running') {
+      const ok = window.confirm(
+        `Remove “${session.name}”?\n\nThis stops the running agent and discards its terminal output. This cannot be undone.`
+      )
+      if (!ok) return
+    }
+    void get().remove(id)
+  },
+
   async rename(id, name) {
-    const meta = await api.renameSession(id, name)
-    get().applyStatus(meta)
+    try {
+      const meta = await api.renameSession(id, name)
+      get().applyStatus(meta)
+    } catch (err) {
+      console.error('rename failed:', err)
+    }
     set({ renamingId: null })
   },
 
   async duplicate(id) {
-    const meta = await api.duplicateSession(id)
-    get().applyStatus(meta)
-    set({ activeId: meta.id })
+    try {
+      const meta = await api.duplicateSession(id)
+      get().applyStatus(meta)
+      set({ activeId: meta.id })
+    } catch (err) {
+      console.error('duplicate failed:', err)
+    }
   },
 
   async update(id, patch) {
-    const meta = await api.updateSession(id, patch)
-    get().applyStatus(meta)
+    try {
+      const meta = await api.updateSession(id, patch)
+      get().applyStatus(meta)
+    } catch (err) {
+      console.error('update failed:', err)
+    }
   },
 
   clearTerminal(id) {
@@ -224,7 +275,11 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   async saveSettings(patch) {
-    const settings = await api.setSettings(patch)
-    set({ settings })
+    try {
+      const settings = await api.setSettings(patch)
+      set({ settings })
+    } catch (err) {
+      console.error('saveSettings failed:', err)
+    }
   }
 }))

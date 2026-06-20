@@ -48,9 +48,22 @@ class TerminalRegistry {
     }
   }
 
-  /** Write a styled system message (e.g. "process exited") into a terminal. */
+  /**
+   * Write a styled system message (e.g. "process exited") into a terminal.
+   * Buffered like PTY output if the terminal has not registered yet, so notices
+   * emitted during a startup race (or for ultra-short-lived processes) are not
+   * lost — they flush in order when the pane mounts.
+   */
   writeSystem(id: string, text: string): void {
-    this.entries.get(id)?.term.write(`\r\n\x1b[2m${text}\x1b[0m\r\n`)
+    const chunk = `\r\n\x1b[2m${text}\x1b[0m\r\n`
+    const entry = this.entries.get(id)
+    if (entry) {
+      entry.term.write(chunk)
+    } else {
+      const buf = this.pending.get(id) ?? []
+      buf.push(chunk)
+      this.pending.set(id, buf)
+    }
   }
 
   /** Re-fit a terminal to its container. No-op if the element is not visible. */
@@ -83,17 +96,32 @@ class TerminalRegistry {
     return this.entries.get(id)?.term.getSelection() ?? ''
   }
 
-  /** Extract the full scrollback buffer as plain text (for "Copy Output"). */
+  /**
+   * Extract the full scrollback buffer as plain text (for "Copy Output").
+   * Soft-wrapped rows (line.isWrapped) are re-joined into their original logical
+   * line so a long line that the terminal wrapped is copied as one line, not
+   * several.
+   */
   getText(id: string): string {
     const entry = this.entries.get(id)
     if (!entry) return ''
     const buffer = entry.term.buffer.active
-    const lines: string[] = []
+    const logical: string[] = []
+    let current = ''
     for (let i = 0; i < buffer.length; i++) {
       const line = buffer.getLine(i)
-      lines.push(line ? line.translateToString(true) : '')
+      const text = line ? line.translateToString(false) : ''
+      if (i > 0 && line && line.isWrapped) {
+        current += text // continuation of the previous (soft-wrapped) row
+      } else {
+        if (i > 0) logical.push(current)
+        current = text
+      }
     }
-    return lines.join('\n').replace(/\n+$/, '') + '\n'
+    logical.push(current)
+    const trimmed = logical.map((l) => l.replace(/\s+$/, ''))
+    while (trimmed.length && trimmed[trimmed.length - 1] === '') trimmed.pop()
+    return trimmed.length ? trimmed.join('\n') + '\n' : ''
   }
 
   /** Apply live setting changes (font, scrollback, cursor) to an instance. */

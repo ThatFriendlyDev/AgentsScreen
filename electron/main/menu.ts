@@ -80,8 +80,12 @@ export function buildAppMenu(send: (action: MenuAction) => void): void {
     {
       label: 'View',
       submenu: [
-        { role: 'reload' },
-        { role: 'forceReload' },
+        // Keep reload available via the menu, but do NOT register its
+        // accelerators: Ctrl+R is reverse-search inside the terminal, and
+        // Ctrl+Shift+R (forceReload's default) collides with Session ▸ Restart.
+        // A renderer reload would also dispose every xterm pane and its scrollback.
+        { role: 'reload', registerAccelerator: false },
+        { role: 'forceReload', registerAccelerator: false },
         { role: 'toggleDevTools' },
         { type: 'separator' },
         { role: 'resetZoom' },

@@ -72,7 +72,7 @@ function SessionItem({ session }: { session: SessionMeta }): React.JSX.Element {
   const stop = useStore((s) => s.stop)
   const restart = useStore((s) => s.restart)
   const duplicate = useStore((s) => s.duplicate)
-  const remove = useStore((s) => s.remove)
+  const requestRemove = useStore((s) => s.requestRemove)
   const openCwd = useStore((s) => s.openCwd)
 
   const isActive = session.id === activeId
@@ -147,7 +147,7 @@ function SessionItem({ session }: { session: SessionMeta }): React.JSX.Element {
         <button
           className="icon-btn icon-btn-danger"
           title="Close session"
-          onClick={() => remove(session.id)}
+          onClick={() => requestRemove(session.id)}
         >
           <CloseIcon size={14} />
         </button>
