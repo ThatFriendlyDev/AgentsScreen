@@ -16,7 +16,18 @@ export function useKeyboardShortcuts(): void {
       const mod = e.ctrlKey || e.metaKey
       if (!mod) return
       const s = useStore.getState()
-      if (s.newSessionOpen || s.settingsOpen || s.renamingId) return
+
+      // Command palette (Ctrl/Cmd+K) toggles, unless a form modal is open.
+      if (e.code === 'KeyK' && !e.shiftKey) {
+        if (s.newSessionOpen || s.settingsOpen || s.renamingId) return
+        e.preventDefault()
+        e.stopPropagation()
+        if (s.paletteOpen) s.closePalette()
+        else s.openPalette()
+        return
+      }
+
+      if (s.newSessionOpen || s.settingsOpen || s.renamingId || s.paletteOpen) return
 
       if (e.key === 'Tab' || e.code === 'Tab') {
         e.preventDefault()
@@ -38,7 +49,7 @@ export function useKeyboardShortcuts(): void {
         } else if (e.code === 'KeyO') {
           e.preventDefault()
           e.stopPropagation()
-          s.setMode('sphere')
+          s.setMode('dashboard')
         }
         return
       }

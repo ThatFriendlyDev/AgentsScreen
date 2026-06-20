@@ -96,13 +96,11 @@ export function buildAppMenu(send: (action: MenuAction) => void): void {
         // Mode / cycle / slot accelerators are owned by the renderer
         // (capture-phase keydown) so they work while a terminal is focused and
         // never double-fire. Shown here for discoverability only.
+        modeItem('Dashboard', 'CmdOrCtrl+Shift+O', 'mode-dashboard'),
         modeItem('Grid', 'CmdOrCtrl+Shift+G', 'mode-grid'),
         modeItem('Focus', 'CmdOrCtrl+Shift+F', 'mode-focus'),
         modeItem('Split', undefined, 'mode-split'),
-        modeItem('Overview', undefined, 'mode-overview'),
-        modeItem('Sphere', 'CmdOrCtrl+Shift+O', 'mode-sphere'),
-        { type: 'separator' },
-        modeItem('Toggle Sphere Overlay', undefined, 'toggle-sphere')
+        modeItem('Logs', undefined, 'mode-logs')
       ]
     },
     {

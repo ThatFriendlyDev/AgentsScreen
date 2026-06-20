@@ -2,42 +2,65 @@
  * Workspace / layout types shared between renderer state and persistence.
  */
 
-import type { SessionMeta } from './session'
+/** The available workspace views. */
+export type LayoutMode = 'dashboard' | 'grid' | 'focus' | 'split' | 'logs'
 
-/** The available workspace layout modes. */
-export type LayoutMode = 'grid' | 'focus' | 'split' | 'overview' | 'sphere'
+export const LAYOUT_MODES: LayoutMode[] = ['dashboard', 'grid', 'focus', 'split', 'logs']
 
-export const LAYOUT_MODES: LayoutMode[] = ['grid', 'focus', 'split', 'overview', 'sphere']
+/** Modes that mount real interactive xterm panels. */
+export const TERMINAL_MODES: LayoutMode[] = ['grid', 'focus', 'split']
 
 /**
- * Persisted workspace layout. Transient bits (multi-select, a temporarily
- * maximized panel) are intentionally NOT stored — only durable preferences.
+ * Derived per-session activity, inferred from output timing + process status.
+ * Used by dashboard cards and the sidebar.
+ */
+export type ActivityState =
+  | 'active' // produced output very recently
+  | 'waiting' // running but paused (likely waiting for input)
+  | 'idle' // running but quiet for a while
+  | 'starting' // running, no output yet
+  | 'errored' // spawn failure / non-zero exit
+  | 'exited' // exited on its own
+  | 'stopped' // user-stopped / never started
+
+/** Dashboard / sidebar quick filters. */
+export type FilterKey = 'all' | 'running' | 'waiting' | 'errored' | 'pinned'
+
+export const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'running', label: 'Running' },
+  { key: 'waiting', label: 'Waiting' },
+  { key: 'errored', label: 'Errored' },
+  { key: 'pinned', label: 'Pinned' }
+]
+
+/** An entry in the Logs view event feed. */
+export interface SessionEvent {
+  id: string
+  sessionId: string
+  name: string
+  color: string
+  kind: 'created' | 'started' | 'stopped' | 'exited' | 'error'
+  detail: string
+  at: number
+}
+
+/**
+ * Persisted workspace layout. Transient bits (a temporarily maximized panel,
+ * multi-select) are intentionally NOT stored.
  */
 export interface WorkspaceLayout {
   mode: LayoutMode
-  /** Session ids currently placed in the workspace (the visible panels). */
+  /** Session ids placed in the workspace (the visible terminal panels). */
   panelIds: string[]
-  /** The focused/active session id (keyboard target, highlighted in sphere). */
   focusedId: string | null
-  /** Whether the mini 3D navigator overlay is shown in non-sphere modes. */
-  sphereVisible: boolean
   /** Preferred grid column count; 0 = auto based on panel count. */
   gridColumns: number
 }
 
 export const DEFAULT_LAYOUT: WorkspaceLayout = {
-  mode: 'grid',
+  mode: 'dashboard',
   panelIds: [],
   focusedId: null,
-  sphereVisible: false,
   gridColumns: 0
-}
-
-/**
- * A session projected onto the 3D sphere navigator: its metadata plus a unit
- * position on the sphere surface.
- */
-export interface SphereNode {
-  session: SessionMeta
-  position: [number, number, number]
 }

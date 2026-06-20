@@ -1,17 +1,28 @@
+import { useState } from 'react'
 import { useStore, type SortKey } from '../../state/store'
 import type { SessionMeta, SessionStatus } from '../../types/session'
-import { StatusDot } from '../../components/StatusDot'
+import { activity, deriveActivity } from '../../state/sessionActivity'
+import { ActivityBadge } from '../dashboard/ActivityBadge'
+import { useSessionActivity } from '../dashboard/useSessionActivity'
+import { shortCwd } from '../dashboard/format'
 import { RenameInput } from '../../components/RenameInput'
-import { PlusIcon, PlayIcon, StopIcon, PinIcon, CloseIcon } from '../../components/Icons'
+import { ContextMenu } from '../../components/ContextMenu'
+import {
+  PlusIcon,
+  PlayIcon,
+  StopIcon,
+  RestartIcon,
+  PinIcon,
+  CloseIcon,
+  DuplicateIcon,
+  FolderIcon,
+  PencilIcon,
+  TrashIcon,
+  MaximizeIcon
+} from '../../components/Icons'
 
-const STATUS_ORDER: Record<SessionStatus, number> = {
-  running: 0,
-  error: 1,
-  exited: 2,
-  stopped: 3
-}
+const STATUS_ORDER: Record<SessionStatus, number> = { running: 0, error: 1, exited: 2, stopped: 3 }
 
-/** Pinned sessions always float to the top; then sort by the chosen key. */
 function compareSessions(a: SessionMeta, b: SessionMeta, key: SortKey): number {
   if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
   switch (key) {
@@ -19,21 +30,32 @@ function compareSessions(a: SessionMeta, b: SessionMeta, key: SortKey): number {
       return a.name.localeCompare(b.name)
     case 'status':
       return STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.lastActiveAt - a.lastActiveAt
-    case 'recent':
-    case 'pinned':
     default:
-      return b.lastActiveAt - a.lastActiveAt
+      return (
+        Math.max(b.lastActiveAt, activity.lastOutputAt(b.id)) -
+        Math.max(a.lastActiveAt, activity.lastOutputAt(a.id))
+      )
   }
 }
 
-/** Left sidebar: searchable, sortable session list with quick controls. */
+interface MenuPos {
+  x: number
+  y: number
+  id: string
+}
+
+/** Left sidebar: searchable, sortable, filterable session list with activity. */
 export function Sidebar(): React.JSX.Element {
   const sessions = useStore((s) => s.sessions)
   const search = useStore((s) => s.search)
+  const filter = useStore((s) => s.filter)
   const sortKey = useStore((s) => s.sortKey)
   const setSortKey = useStore((s) => s.setSortKey)
   const openNewSession = useStore((s) => s.openNewSession)
+  useStore((s) => s.nowTick) // re-evaluate waiting filter each second
+  const [menu, setMenu] = useState<MenuPos | null>(null)
 
+  const now = Date.now()
   const q = search.trim().toLowerCase()
   const visible = sessions
     .filter(
@@ -43,8 +65,24 @@ export function Sidebar(): React.JSX.Element {
         s.command.toLowerCase().includes(q) ||
         s.cwd.toLowerCase().includes(q)
     )
+    .filter((s) => {
+      switch (filter) {
+        case 'running':
+          return s.status === 'running'
+        case 'errored':
+          return s.status === 'error'
+        case 'pinned':
+          return s.pinned
+        case 'waiting':
+          return deriveActivity(s, activity.lastOutputAt(s.id), now) === 'waiting'
+        default:
+          return true
+      }
+    })
     .slice()
     .sort((a, b) => compareSessions(a, b, sortKey))
+
+  const menuSession = menu ? sessions.find((s) => s.id === menu.id) : null
 
   return (
     <aside className="sidebar">
@@ -67,15 +105,21 @@ export function Sidebar(): React.JSX.Element {
       <div className="session-list" role="listbox" aria-label="Agent sessions">
         {visible.length === 0 ? (
           <div className="session-list-empty">
-            <p>{q ? 'No matching sessions.' : 'No sessions yet.'}</p>
-            {!q && (
+            <p>{q || filter !== 'all' ? 'No matching sessions.' : 'No sessions yet.'}</p>
+            {!q && filter === 'all' && (
               <button className="btn btn-primary btn-sm" onClick={openNewSession}>
                 <PlusIcon /> <span>New session</span>
               </button>
             )}
           </div>
         ) : (
-          visible.map((s) => <SessionItem key={s.id} session={s} />)
+          visible.map((s) => (
+            <SessionItem
+              key={s.id}
+              session={s}
+              onContextMenu={(x, y) => setMenu({ x, y, id: s.id })}
+            />
+          ))
         )}
       </div>
 
@@ -84,16 +128,27 @@ export function Sidebar(): React.JSX.Element {
           <PlusIcon /> <span>New session</span>
         </button>
       </div>
+
+      {menu && menuSession && (
+        <SessionContextMenu pos={menu} session={menuSession} onClose={() => setMenu(null)} />
+      )}
     </aside>
   )
 }
 
-function SessionItem({ session }: { session: SessionMeta }): React.JSX.Element {
+function SessionItem({
+  session,
+  onContextMenu
+}: {
+  session: SessionMeta
+  onContextMenu: (x: number, y: number) => void
+}): React.JSX.Element {
   const focusedId = useStore((s) => s.focusedId)
   const renamingId = useStore((s) => s.renamingId)
   const panelIds = useStore((s) => s.panelIds)
   const selectedIds = useStore((s) => s.selectedIds)
   const selectSession = useStore((s) => s.selectSession)
+  const focusSessionLarge = useStore((s) => s.focusSessionLarge)
   const toggleSelected = useStore((s) => s.toggleSelected)
   const clearSelection = useStore((s) => s.clearSelection)
   const setRenaming = useStore((s) => s.setRenaming)
@@ -102,6 +157,7 @@ function SessionItem({ session }: { session: SessionMeta }): React.JSX.Element {
   const stop = useStore((s) => s.stop)
   const togglePin = useStore((s) => s.togglePin)
   const requestRemove = useStore((s) => s.requestRemove)
+  const { state, unread } = useSessionActivity(session)
 
   const isFocused = session.id === focusedId
   const isRenaming = session.id === renamingId
@@ -117,13 +173,17 @@ function SessionItem({ session }: { session: SessionMeta }): React.JSX.Element {
       aria-selected={isFocused}
       tabIndex={0}
       onClick={(e) => {
-        if (e.detail > 1) return // part of a double-click (rename) — ignore
-        if (e.ctrlKey || e.metaKey) {
-          toggleSelected(session.id, true)
-        } else {
+        if (e.detail > 1) return
+        if (e.ctrlKey || e.metaKey) toggleSelected(session.id, true)
+        else {
           clearSelection()
           selectSession(session.id)
         }
+      }}
+      onDoubleClick={() => focusSessionLarge(session.id)}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        onContextMenu(e.clientX, e.clientY)
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -133,7 +193,7 @@ function SessionItem({ session }: { session: SessionMeta }): React.JSX.Element {
       }}
     >
       <span className="item-accent" />
-      <StatusDot status={session.status} />
+      <ActivityBadge state={state} compact />
       <div className="item-body">
         {isRenaming ? (
           <RenameInput
@@ -156,9 +216,10 @@ function SessionItem({ session }: { session: SessionMeta }): React.JSX.Element {
           </div>
         )}
         <div className="item-meta" title={session.cwd}>
-          {session.command}
+          {shortCwd(session.cwd)}
         </div>
       </div>
+      {unread > 0 && <span className="item-unread" title={`${unread} new`}>{unread > 99 ? '99+' : unread}</span>}
       <div className="item-actions" onClick={(e) => e.stopPropagation()}>
         <button
           className={`icon-btn ${session.pinned ? 'on' : ''}`}
@@ -185,5 +246,69 @@ function SessionItem({ session }: { session: SessionMeta }): React.JSX.Element {
         </button>
       </div>
     </div>
+  )
+}
+
+function SessionContextMenu({
+  pos,
+  session,
+  onClose
+}: {
+  pos: MenuPos
+  session: SessionMeta
+  onClose: () => void
+}): React.JSX.Element {
+  const focusSessionLarge = useStore((s) => s.focusSessionLarge)
+  const start = useStore((s) => s.start)
+  const stop = useStore((s) => s.stop)
+  const restart = useStore((s) => s.restart)
+  const duplicate = useStore((s) => s.duplicate)
+  const togglePin = useStore((s) => s.togglePin)
+  const openCwd = useStore((s) => s.openCwd)
+  const setRenaming = useStore((s) => s.setRenaming)
+  const requestRemove = useStore((s) => s.requestRemove)
+  const run = (fn: () => void) => {
+    fn()
+    onClose()
+  }
+  const isRunning = session.status === 'running'
+
+  return (
+    <ContextMenu x={pos.x} y={pos.y} onClose={onClose}>
+      <div className="menu-list">
+        <button className="menu-item" onClick={() => run(() => focusSessionLarge(session.id))}>
+          <MaximizeIcon size={14} /> Open large
+        </button>
+        {isRunning ? (
+          <button className="menu-item" onClick={() => run(() => stop(session.id))}>
+            <StopIcon size={14} /> Stop
+          </button>
+        ) : (
+          <button className="menu-item" onClick={() => run(() => start(session.id))}>
+            <PlayIcon size={14} /> Start
+          </button>
+        )}
+        <button className="menu-item" onClick={() => run(() => restart(session.id))}>
+          <RestartIcon size={14} /> Restart
+        </button>
+        <div className="menu-sep" />
+        <button className="menu-item" onClick={() => run(() => setRenaming(session.id))}>
+          <PencilIcon size={14} /> Rename
+        </button>
+        <button className="menu-item" onClick={() => run(() => duplicate(session.id))}>
+          <DuplicateIcon size={14} /> Duplicate
+        </button>
+        <button className="menu-item" onClick={() => run(() => togglePin(session.id))}>
+          <PinIcon size={14} /> {session.pinned ? 'Unpin' : 'Pin'}
+        </button>
+        <button className="menu-item" onClick={() => run(() => openCwd(session.id))}>
+          <FolderIcon size={14} /> Open folder
+        </button>
+        <div className="menu-sep" />
+        <button className="menu-item danger" onClick={() => run(() => requestRemove(session.id))}>
+          <TrashIcon size={14} /> Delete session
+        </button>
+      </div>
+    </ContextMenu>
   )
 }

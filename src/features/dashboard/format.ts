@@ -1,0 +1,25 @@
+/** Last 1-2 path segments of a working directory, for compact display. */
+export function shortCwd(cwd: string): string {
+  const parts = cwd.replace(/[\\/]+$/, '').split(/[\\/]/).filter(Boolean)
+  if (parts.length <= 2) return cwd
+  return '…/' + parts.slice(-2).join('/')
+}
+
+/** Project label = the final path segment (repo / folder name). */
+export function projectName(cwd: string): string {
+  const parts = cwd.replace(/[\\/]+$/, '').split(/[\\/]/).filter(Boolean)
+  return parts[parts.length - 1] || cwd || 'unknown'
+}
+
+/** Human relative time; `now` is passed so it recomputes with the 1s tick. */
+export function relativeTime(ts: number, now: number): string {
+  if (!ts) return '—'
+  const s = Math.max(0, Math.floor((now - ts) / 1000))
+  if (s < 3) return 'just now'
+  if (s < 60) return `${s}s ago`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}m ago`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}h ago`
+  return `${Math.floor(h / 24)}d ago`
+}

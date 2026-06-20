@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useStore } from './state/store'
 import { terminals } from './state/terminals'
+import { activity } from './state/sessionActivity'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import type { MenuAction } from './types/ipc'
 import { Toolbar } from './components/Toolbar'
@@ -8,11 +9,13 @@ import { Sidebar } from './features/sessions/Sidebar'
 import { Workspace } from './features/workspace/Workspace'
 import { NewSessionModal } from './features/sessions/NewSessionModal'
 import { SettingsModal } from './features/sessions/SettingsModal'
+import { CommandPalette } from './components/CommandPalette'
 
 export function App(): React.JSX.Element {
   const ready = useStore((s) => s.ready)
   const newSessionOpen = useStore((s) => s.newSessionOpen)
   const settingsOpen = useStore((s) => s.settingsOpen)
+  const paletteOpen = useStore((s) => s.paletteOpen)
 
   // Load persisted state once.
   useEffect(() => {
@@ -22,7 +25,10 @@ export function App(): React.JSX.Element {
   // Subscribe to push events from the main process; clean up on unmount.
   useEffect(() => {
     const api = window.agentAPI
-    const offData = api.onPtyData(({ id, data }) => terminals.route(id, data))
+    const offData = api.onPtyData(({ id, data }) => {
+      terminals.route(id, data)
+      activity.ingest(id, data)
+    })
     const offStatus = api.onSessionStatus((m) => useStore.getState().applyStatus(m))
     const offExit = api.onPtyExit(({ id, exitCode }) => useStore.getState().handleExit(id, exitCode))
     const offMenu = api.onMenuAction((a) => dispatchMenuAction(a))
@@ -32,6 +38,12 @@ export function App(): React.JSX.Element {
       offExit()
       offMenu()
     }
+  }, [])
+
+  // One-second tick drives time-based activity states and "last active" labels.
+  useEffect(() => {
+    const t = setInterval(() => useStore.getState().tick(), 1000)
+    return () => clearInterval(t)
   }, [])
 
   useKeyboardShortcuts()
@@ -47,6 +59,7 @@ export function App(): React.JSX.Element {
       </div>
       {newSessionOpen && <NewSessionModal />}
       {settingsOpen && <SettingsModal />}
+      {paletteOpen && <CommandPalette />}
     </div>
   )
 }
@@ -109,6 +122,9 @@ function dispatchMenuAction(action: MenuAction): void {
     case 'open-cwd':
       s.openCwd()
       break
+    case 'mode-dashboard':
+      s.setMode('dashboard')
+      break
     case 'mode-grid':
       s.setMode('grid')
       break
@@ -118,14 +134,8 @@ function dispatchMenuAction(action: MenuAction): void {
     case 'mode-split':
       s.setMode('split')
       break
-    case 'mode-overview':
-      s.setMode('overview')
-      break
-    case 'mode-sphere':
-      s.setMode('sphere')
-      break
-    case 'toggle-sphere':
-      s.toggleSphere()
+    case 'mode-logs':
+      s.setMode('logs')
       break
   }
 }

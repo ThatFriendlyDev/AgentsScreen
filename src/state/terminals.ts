@@ -36,6 +36,52 @@ interface Entry {
   el: HTMLDivElement
 }
 
+/** A run of same-colored text in a preview line. */
+export interface PreviewSeg {
+  text: string
+  color: string // '' = default foreground
+}
+export type PreviewLine = PreviewSeg[]
+
+// Standard xterm 256-color palette (0-15 overridden with the theme's ANSI set).
+const PALETTE256: string[] = (() => {
+  const base = [
+    '#15161e', '#f7768e', '#9ece6a', '#e0af68', '#7aa2f7', '#bb9af7', '#7dcfff', '#a9b1d6',
+    '#414868', '#f7768e', '#9ece6a', '#e0af68', '#7aa2f7', '#bb9af7', '#7dcfff', '#c0caf5'
+  ]
+  const hex = (n: number) => n.toString(16).padStart(2, '0')
+  const out = base.slice()
+  for (let i = 16; i < 232; i++) {
+    const v = i - 16
+    const r = Math.floor(v / 36)
+    const g = Math.floor((v % 36) / 6)
+    const b = v % 6
+    const ch = (c: number) => (c === 0 ? 0 : 55 + c * 40)
+    out[i] = `#${hex(ch(r))}${hex(ch(g))}${hex(ch(b))}`
+  }
+  for (let i = 232; i < 256; i++) {
+    const g = 8 + (i - 232) * 10
+    out[i] = `#${hex(g)}${hex(g)}${hex(g)}`
+  }
+  return out
+})()
+
+interface CellLike {
+  getChars(): string
+  getWidth(): number
+  isFgDefault(): boolean
+  isFgRGB(): boolean
+  isFgPalette(): boolean
+  getFgColor(): number
+}
+
+function cellColor(cell: CellLike): string {
+  if (cell.isFgDefault()) return ''
+  if (cell.isFgRGB()) return `#${cell.getFgColor().toString(16).padStart(6, '0')}`
+  if (cell.isFgPalette()) return PALETTE256[cell.getFgColor()] ?? ''
+  return ''
+}
+
 /**
  * Registry of live xterm.js instances, keyed by session id.
  *
@@ -221,6 +267,61 @@ class TerminalRegistry {
     const trimmed = logical.map((l) => l.replace(/\s+$/, ''))
     while (trimmed.length && trimmed[trimmed.length - 1] === '') trimmed.pop()
     return trimmed.length ? trimmed.join('\n') + '\n' : ''
+  }
+
+  /**
+   * Snapshot the last `maxRows` non-blank rows of a session's terminal as
+   * colored segments, for a lightweight dashboard preview. Reads the
+   * authoritative xterm buffer (correct size + TUI state) without resizing the
+   * PTY. Returns null if the session has no terminal yet.
+   */
+  snapshot(id: string, maxRows: number): PreviewLine[] | null {
+    const entry = this.entries.get(id)
+    if (!entry) return null
+    const buf = entry.term.buffer.active
+    // Find the last non-blank row (scanning up from the bottom).
+    let bottom = buf.length - 1
+    while (bottom >= 0) {
+      const line = buf.getLine(bottom)
+      if (line && line.translateToString(true).trim() !== '') break
+      bottom--
+    }
+    if (bottom < 0) return []
+    const top = Math.max(0, bottom - maxRows + 1)
+    const lines: PreviewLine[] = []
+    for (let y = top; y <= bottom; y++) {
+      const line = buf.getLine(y)
+      lines.push(line ? this.lineToSegments(line) : [])
+    }
+    return lines
+  }
+
+  private lineToSegments(line: import('@xterm/xterm').IBufferLine): PreviewLine {
+    const segs: PreviewLine = []
+    let cur = ''
+    let curColor = ''
+    for (let x = 0; x < line.length; x++) {
+      const cell = line.getCell(x)
+      if (!cell || cell.getWidth() === 0) continue
+      const ch = cell.getChars() || ' '
+      const color = cellColor(cell)
+      if (color !== curColor) {
+        if (cur) segs.push({ text: cur, color: curColor })
+        cur = ch
+        curColor = color
+      } else {
+        cur += ch
+      }
+    }
+    if (cur) segs.push({ text: cur, color: curColor })
+    // Trim trailing whitespace.
+    while (segs.length) {
+      const last = segs[segs.length - 1]
+      last.text = last.text.replace(/\s+$/, '')
+      if (last.text === '') segs.pop()
+      else break
+    }
+    return segs
   }
 
   applyOptions(id: string, settings: Settings): void {

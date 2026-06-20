@@ -1,6 +1,6 @@
-// End-to-end smoke for the workspace + sphere: boots the real built app,
-// creates sessions through window.agentAPI, then verifies the sidebar populates,
-// a running session mounts a live terminal, and the 3D sphere canvas renders.
+// End-to-end smoke for the Mission Control dashboard: boots the real built app,
+// creates sessions (one producing output), then verifies the dashboard cards,
+// live terminal previews, activity badges, and enlarge-to-focus all work.
 // Cleans up the sessions it created.
 //   node_modules/.bin/electron scripts/workspace-smoke.cjs
 const { app, BrowserWindow } = require('electron')
@@ -12,66 +12,65 @@ function finish(code, msg) {
   console.log(`WS_RESULT code=${code} ${msg} rendererErrors=${JSON.stringify(errors.slice(0, 6))}`)
   setTimeout(() => app.exit(code), 80)
 }
-
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function run(wc) {
   const log = (...a) => console.log('WS:', ...a)
   try {
-    // Create three stopped sessions + one running (long-lived node) session.
     const ids = await wc.executeJavaScript(
       `(async () => {
         const mk = (n,c,col,auto) => window.agentAPI.createSession({name:n,command:c,autoStart:auto,color:col});
         const a = await mk('Alpha','claude','#7aa2f7',false);
         const b = await mk('Bravo','claude','#9ece6a',false);
         const c = await mk('Cosmo','claude','#bb9af7',false);
-        const live = await mk('Live','node -e "setInterval(()=>{},1000)"','#e0af68',true);
+        const live = await mk('Live','node -e "setInterval(()=>console.log(\\'tick \\'+Date.now()),400)"','#e0af68',true);
         return [a.id,b.id,c.id,live.id];
       })()`,
       true
     )
     log('created', ids.length, 'sessions')
-    await sleep(1200)
 
-    const sidebarCount = await wc.executeJavaScript(
-      'document.querySelectorAll(".session-item").length'
-    )
-    log('sidebar items', sidebarCount)
-
-    // Ensure Grid mode (persisted layout from a prior run may differ).
+    // Ensure Dashboard mode (persisted layout from a prior run may differ).
     await wc.executeJavaScript(
-      `(() => { const b=[...document.querySelectorAll(".mode-btn")].find(x=>x.title==="Grid"); if(b) b.click(); })()`
+      `(() => { const b=[...document.querySelectorAll(".mode-btn")].find(x=>x.title==="Dashboard"); if(b) b.click(); })()`
     )
-    await sleep(300)
+    await sleep(1400)
 
-    // Focus the running session → it should mount a live terminal panel.
+    const sidebarCount = await wc.executeJavaScript('document.querySelectorAll(".session-item").length')
+    const cardCount = await wc.executeJavaScript('document.querySelectorAll(".session-card").length')
+    const hasBadge = await wc.executeJavaScript('!!document.querySelector(".activity-badge")')
+    const hasPreviewLine = await wc.executeJavaScript('!!document.querySelector(".terminal-preview .preview-line")')
+    const hasActive = await wc.executeJavaScript('!!document.querySelector(".act-active")')
+    log('sidebar', sidebarCount, 'cards', cardCount, 'badge', hasBadge, 'previewLine', hasPreviewLine, 'active', hasActive)
+
+    // Enlarge the Live card (double-click) → Focus mode with a live terminal panel.
     await wc.executeJavaScript(
-      `(() => { const el=[...document.querySelectorAll(".session-item")].find(e=>e.textContent.includes("Live")); if(el) el.click(); })()`
+      `(() => { const c=[...document.querySelectorAll(".session-card")].find(e=>e.textContent.includes("Live")); if(c) c.dispatchEvent(new MouseEvent("dblclick",{bubbles:true})); })()`
     )
     await sleep(900)
     const hasPanel = await wc.executeJavaScript('!!document.querySelector(".panel")')
-    const hasTerminal = await wc.executeJavaScript(
-      '!!document.querySelector(".terminal-mount .xterm")'
-    )
-    log('panel?', hasPanel, 'liveTerminal?', hasTerminal)
+    const hasTerminal = await wc.executeJavaScript('!!document.querySelector(".terminal-mount .xterm")')
+    log('after enlarge: panel', hasPanel, 'liveTerminal', hasTerminal)
 
-    // Switch to the 3D sphere mode → R3F canvas should mount.
-    await wc.executeJavaScript(
-      `(() => { const b=[...document.querySelectorAll(".mode-btn")].find(x=>x.title==="Sphere"); if(b) b.click(); })()`
-    )
-    await sleep(1800)
-    const hasCanvas = await wc.executeJavaScript('!!document.querySelector(".sphere-wrap canvas")')
-    log('sphere canvas?', hasCanvas)
+    // Command palette opens.
+    await wc.executeJavaScript('window.dispatchEvent(new KeyboardEvent("keydown",{key:"k",code:"KeyK",ctrlKey:true,bubbles:true}))')
+    await sleep(300)
+    const hasPalette = await wc.executeJavaScript('!!document.querySelector(".palette")')
+    log('palette', hasPalette)
+    await wc.executeJavaScript('window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))')
 
-    // Clean up the sessions we created (kills the live node process too).
     await wc.executeJavaScript(
       `Promise.all(${JSON.stringify(ids)}.map(id => window.agentAPI.removeSession(id)))`,
       true
     )
     await sleep(400)
 
-    const ok = sidebarCount >= 4 && hasPanel && hasTerminal && hasCanvas
-    finish(ok ? 0 : 2, `SUCCESS=${ok} sidebar=${sidebarCount} panel=${hasPanel} term=${hasTerminal} canvas=${hasCanvas}`)
+    const ok =
+      sidebarCount >= 4 && cardCount >= 4 && hasBadge && hasPreviewLine && hasPanel && hasTerminal && hasPalette
+    finish(
+      ok ? 0 : 2,
+      `SUCCESS=${ok} sidebar=${sidebarCount} cards=${cardCount} badge=${hasBadge} preview=${hasPreviewLine} active=${hasActive} panel=${hasPanel} term=${hasTerminal} palette=${hasPalette}`
+    )
   } catch (e) {
     finish(3, `EXEC_FAILED ${e && e.message}`)
   }
@@ -89,5 +88,5 @@ app.whenReady().then(() => {
     if (wc.isLoadingMainFrame()) wc.once('did-finish-load', () => setTimeout(go, 1500))
     else setTimeout(go, 1500)
   }, 600)
-  setTimeout(() => finish(4, 'TIMEOUT'), 25000)
+  setTimeout(() => finish(4, 'TIMEOUT'), 28000)
 })

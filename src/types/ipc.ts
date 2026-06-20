@@ -74,12 +74,11 @@ export type MenuAction =
   | 'copy-output'
   | 'open-cwd'
   | 'open-settings'
+  | 'mode-dashboard'
   | 'mode-grid'
   | 'mode-focus'
   | 'mode-split'
-  | 'mode-overview'
-  | 'mode-sphere'
-  | 'toggle-sphere'
+  | 'mode-logs'
 
 /**
  * The typed API surface available in the renderer as `window.agentAPI`.

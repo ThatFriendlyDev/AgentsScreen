@@ -6,29 +6,37 @@ import {
   GridIcon,
   FocusIcon,
   SplitIcon,
-  OverviewIcon,
-  SphereIcon,
+  DashboardIcon,
+  LogsIcon,
+  CommandIcon,
   SearchIcon
 } from './Icons'
 
 type IconComponent = React.ComponentType<{ size?: number; className?: string }>
 
 const MODES: { mode: LayoutMode; label: string; Icon: IconComponent }[] = [
+  { mode: 'dashboard', label: 'Dashboard', Icon: DashboardIcon },
   { mode: 'grid', label: 'Grid', Icon: GridIcon },
   { mode: 'focus', label: 'Focus', Icon: FocusIcon },
   { mode: 'split', label: 'Split', Icon: SplitIcon },
-  { mode: 'overview', label: 'Overview', Icon: OverviewIcon },
-  { mode: 'sphere', label: 'Sphere', Icon: SphereIcon }
+  { mode: 'logs', label: 'Logs', Icon: LogsIcon }
 ]
 
-/** Top toolbar: new session, layout mode switcher, search, sphere toggle, settings. */
+const COLS = [
+  { n: 0, label: 'Auto' },
+  { n: 2, label: '2' },
+  { n: 3, label: '3' }
+]
+
+/** Top toolbar: new session, view switcher, grid columns, search, palette, settings. */
 export function Toolbar(): React.JSX.Element {
   const mode = useStore((s) => s.mode)
   const setMode = useStore((s) => s.setMode)
   const openNewSession = useStore((s) => s.openNewSession)
   const openSettings = useStore((s) => s.openSettings)
-  const sphereVisible = useStore((s) => s.sphereVisible)
-  const toggleSphere = useStore((s) => s.toggleSphere)
+  const openPalette = useStore((s) => s.openPalette)
+  const gridColumns = useStore((s) => s.gridColumns)
+  const setGridColumns = useStore((s) => s.setGridColumns)
   const search = useStore((s) => s.search)
   const setSearch = useStore((s) => s.setSearch)
 
@@ -43,7 +51,7 @@ export function Toolbar(): React.JSX.Element {
         <PlusIcon /> <span>New</span>
       </button>
 
-      <div className="mode-switch" role="tablist" aria-label="Layout mode">
+      <div className="mode-switch" role="tablist" aria-label="View">
         {MODES.map(({ mode: m, label, Icon }) => (
           <button
             key={m}
@@ -59,6 +67,20 @@ export function Toolbar(): React.JSX.Element {
         ))}
       </div>
 
+      {mode === 'grid' && (
+        <div className="col-control" title="Grid columns">
+          {COLS.map((c) => (
+            <button
+              key={c.n}
+              className={`col-btn ${gridColumns === c.n ? 'active' : ''}`}
+              onClick={() => setGridColumns(c.n)}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <label className="toolbar-search">
         <SearchIcon size={14} />
         <input
@@ -72,12 +94,8 @@ export function Toolbar(): React.JSX.Element {
 
       <div className="toolbar-spacer" />
 
-      <button
-        className={`btn btn-icon ${sphereVisible ? 'active' : ''}`}
-        onClick={toggleSphere}
-        title="Toggle sphere overlay"
-      >
-        <SphereIcon />
+      <button className="btn btn-icon" onClick={openPalette} title="Command palette (Ctrl+K)">
+        <CommandIcon />
       </button>
       <button className="btn btn-icon" onClick={openSettings} title="Settings (Ctrl+,)">
         <SettingsIcon />

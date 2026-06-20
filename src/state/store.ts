@@ -6,8 +6,10 @@ import type {
   UpdateSessionPatch
 } from '../types/session'
 import { DEFAULT_SETTINGS } from '../types/session'
-import type { LayoutMode } from '../types/workspace'
+import type { FilterKey, LayoutMode, SessionEvent } from '../types/workspace'
+import { TERMINAL_MODES } from '../types/workspace'
 import { terminals } from './terminals'
+import { activity } from './sessionActivity'
 
 const api = window.agentAPI
 
@@ -15,34 +17,41 @@ export type SortKey = 'pinned' | 'name' | 'status' | 'recent'
 /** Where a newly created session should appear. */
 export type LayoutTarget = 'current' | 'grid' | 'background'
 
+const MAX_EVENTS = 500
+
 interface AppState {
   // ---- data ----
   sessions: SessionMeta[]
   settings: Settings
   ready: boolean
+  events: SessionEvent[]
+  /** Bumped once per second to recompute time-based activity / "last active". */
+  nowTick: number
 
   // ---- workspace layout ----
   mode: LayoutMode
   panelIds: string[]
   focusedId: string | null
   maximizedId: string | null
-  sphereVisible: boolean
   gridColumns: number
-  /** Sessions that have a live terminal this run (for placeholder vs terminal). */
+  /** Sessions that have a live terminal this run. */
   startedIds: Set<string>
 
   // ---- ui ----
   newSessionOpen: boolean
   settingsOpen: boolean
+  paletteOpen: boolean
   renamingId: string | null
   search: string
   sortKey: SortKey
+  filter: FilterKey
   selectedIds: Set<string>
 
   // ---- lifecycle ----
   init(): Promise<void>
   applyStatus(meta: SessionMeta): void
   handleExit(id: string, exitCode: number): void
+  tick(): void
 
   // ---- session actions ----
   createSession(input: CreateSessionInput, target: LayoutTarget): Promise<void>
@@ -62,15 +71,12 @@ interface AppState {
 
   // ---- workspace actions ----
   setMode(mode: LayoutMode): void
-  /** Focus a session without forcing a layout-mode change (sidebar / cycling). */
   selectSession(id: string): void
   focusSession(id: string): void
   focusSessionLarge(id: string): void
   openInWorkspace(id: string, target: LayoutTarget): void
   closePanel(id: string): void
-  setMaximized(id: string | null): void
   toggleMaximize(id: string): void
-  toggleSphere(): void
   setGridColumns(n: number): void
   next(): void
   prev(): void
@@ -81,35 +87,28 @@ interface AppState {
   closeNewSession(): void
   openSettings(): void
   closeSettings(): void
+  openPalette(): void
+  closePalette(): void
   setRenaming(id: string | null): void
   setSearch(q: string): void
   setSortKey(k: SortKey): void
+  setFilter(f: FilterKey): void
   toggleSelected(id: string, additive: boolean): void
   clearSelection(): void
   saveSettings(patch: Partial<Settings>): Promise<void>
 }
 
-const TERMINAL_MODES: LayoutMode[] = ['grid', 'focus', 'split']
-
-// Debounced persistence of the durable layout bits.
+// ---- layout persistence (debounced) -------------------------------------
 let layoutTimer: ReturnType<typeof setTimeout> | null = null
 
 function writeLayout(): void {
   const s = useStore.getState()
-  // Normalize before writing: never persist panel ids for sessions that no
-  // longer exist, and keep focusedId inside the panel set.
   const ids = new Set(s.sessions.map((x) => x.id))
   const panelIds = s.panelIds.filter((id) => ids.has(id))
   const focusedId =
     s.focusedId && panelIds.includes(s.focusedId) ? s.focusedId : (panelIds[0] ?? null)
   void api
-    .setLayout({
-      mode: s.mode,
-      panelIds,
-      focusedId,
-      sphereVisible: s.sphereVisible,
-      gridColumns: s.gridColumns
-    })
+    .setLayout({ mode: s.mode, panelIds, focusedId, gridColumns: s.gridColumns })
     .catch((err) => console.error('persistLayout failed:', err))
 }
 
@@ -118,7 +117,6 @@ function persistLayout(): void {
   layoutTimer = setTimeout(writeLayout, 300)
 }
 
-/** Flush any pending layout immediately (e.g. when the window is closing). */
 export function flushLayout(): void {
   if (layoutTimer) {
     clearTimeout(layoutTimer)
@@ -127,29 +125,61 @@ export function flushLayout(): void {
   writeLayout()
 }
 
-// Ensure the latest layout reaches the main process even on a quick quit.
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', flushLayout)
+}
+
+// ---- event log helpers ---------------------------------------------------
+function deriveEvent(prev: SessionMeta | undefined, meta: SessionMeta): SessionEvent | null {
+  let kind: SessionEvent['kind'] | null = null
+  let detail = ''
+  if (!prev) {
+    kind = 'created'
+    detail = meta.command
+  } else if (prev.status !== meta.status) {
+    if (meta.status === 'running') kind = 'started'
+    else if (meta.status === 'stopped') kind = 'stopped'
+    else if (meta.status === 'exited') {
+      kind = 'exited'
+      detail = `exit code ${meta.exitCode ?? '?'}`
+    } else if (meta.status === 'error') {
+      kind = 'error'
+      detail = meta.errorMessage ?? 'failed to start'
+    }
+  }
+  if (!kind) return null
+  return {
+    id: crypto.randomUUID(),
+    sessionId: meta.id,
+    name: meta.name,
+    color: meta.color,
+    kind,
+    detail,
+    at: Date.now()
+  }
 }
 
 export const useStore = create<AppState>()((set, get) => ({
   sessions: [],
   settings: DEFAULT_SETTINGS,
   ready: false,
+  events: [],
+  nowTick: 0,
 
-  mode: 'grid',
+  mode: 'dashboard',
   panelIds: [],
   focusedId: null,
   maximizedId: null,
-  sphereVisible: false,
   gridColumns: 0,
   startedIds: new Set(),
 
   newSessionOpen: false,
   settingsOpen: false,
+  paletteOpen: false,
   renamingId: null,
   search: '',
   sortKey: 'pinned',
+  filter: 'all',
   selectedIds: new Set(),
 
   async init() {
@@ -164,37 +194,40 @@ export const useStore = create<AppState>()((set, get) => ({
       layout.focusedId && ids.has(layout.focusedId)
         ? layout.focusedId
         : (panelIds[0] ?? sessions[0]?.id ?? null)
-    // After a renderer reload, re-attach terminals to still-running sessions.
     const startedIds = new Set(sessions.filter((s) => s.status === 'running').map((s) => s.id))
     set({
       sessions,
       settings,
       ready: true,
-      mode: layout.mode ?? 'grid',
+      mode: layout.mode ?? 'dashboard',
       panelIds,
       focusedId,
-      sphereVisible: Boolean(layout.sphereVisible),
       gridColumns: layout.gridColumns ?? 0,
       startedIds
     })
+    activity.setFocused(focusedId)
   },
 
   applyStatus(meta) {
     set((s) => {
-      const exists = s.sessions.some((x) => x.id === meta.id)
-      const sessions = exists
+      const prev = s.sessions.find((x) => x.id === meta.id)
+      const sessions = prev
         ? s.sessions.map((x) => (x.id === meta.id ? meta : x))
         : [...s.sessions, meta]
       const startedIds = new Set(s.startedIds)
       if (meta.status === 'running') startedIds.add(meta.id)
-      // Focus is owned by openInWorkspace / select / focus actions — a status
-      // event (incl. a background-created session) must not steal it.
-      return { sessions, startedIds }
+      const ev = deriveEvent(prev, meta)
+      const events = ev ? [ev, ...s.events].slice(0, MAX_EVENTS) : s.events
+      return { sessions, startedIds, events }
     })
   },
 
   handleExit(id, exitCode) {
     terminals.writeSystem(id, `[process exited with code ${exitCode}]`)
+  },
+
+  tick() {
+    set((s) => ({ nowTick: s.nowTick + 1 }))
   },
 
   // ---- session actions ----
@@ -241,6 +274,7 @@ export const useStore = create<AppState>()((set, get) => ({
       console.error('remove failed:', err)
     }
     terminals.dispose(id)
+    activity.dispose(id)
     set((s) => {
       const sessions = s.sessions.filter((x) => x.id !== id)
       const panelIds = s.panelIds.filter((x) => x !== id)
@@ -254,6 +288,7 @@ export const useStore = create<AppState>()((set, get) => ({
       return { sessions, panelIds, startedIds, selectedIds, focusedId, maximizedId }
     })
     const f = get().focusedId
+    activity.setFocused(f)
     if (f) terminals.focus(f)
     persistLayout()
   },
@@ -283,7 +318,7 @@ export const useStore = create<AppState>()((set, get) => ({
     try {
       const meta = await api.duplicateSession(id)
       get().applyStatus(meta)
-      get().openInWorkspace(meta.id, 'grid')
+      get().openInWorkspace(meta.id, 'current')
     } catch (err) {
       console.error('duplicate failed:', err)
     }
@@ -339,30 +374,34 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   selectSession(id) {
-    // Focus a session and ensure it is open in the workspace, but DON'T change
-    // the layout mode (so clicking a sidebar row while in Sphere/Overview just
-    // highlights it rather than yanking you into Grid).
+    // Focus a session without forcing a mode change. In terminal modes it also
+    // opens the session as a panel (and keeps it visible in split).
     set((s) => {
-      let panelIds = s.panelIds.includes(id) ? s.panelIds : [...s.panelIds, id]
-      // Split renders only the first 4 panels — keep the focus target visible.
+      const terminalMode = TERMINAL_MODES.includes(s.mode)
+      let panelIds = s.panelIds
+      if (terminalMode && !panelIds.includes(id)) panelIds = [...panelIds, id]
       if (s.mode === 'split' && panelIds.indexOf(id) >= 4) {
         panelIds = [id, ...panelIds.filter((x) => x !== id)]
       }
       return { panelIds, focusedId: id, maximizedId: null }
     })
+    activity.setFocused(id)
     terminals.focus(id)
     persistLayout()
   },
 
   focusSession(id) {
+    // Bring a session into a terminal view and focus it (e.g. from the
+    // dashboard "focus" action).
     set((s) => {
       let panelIds = s.panelIds.includes(id) ? s.panelIds : [...s.panelIds, id]
-      const mode: LayoutMode = s.mode === 'sphere' || s.mode === 'overview' ? 'grid' : s.mode
+      const mode: LayoutMode = TERMINAL_MODES.includes(s.mode) ? s.mode : 'grid'
       if (mode === 'split' && panelIds.indexOf(id) >= 4) {
         panelIds = [id, ...panelIds.filter((x) => x !== id)]
       }
       return { panelIds, focusedId: id, mode, maximizedId: null }
     })
+    activity.setFocused(id)
     terminals.focus(id)
     persistLayout()
   },
@@ -372,24 +411,22 @@ export const useStore = create<AppState>()((set, get) => ({
       const panelIds = s.panelIds.includes(id) ? s.panelIds : [...s.panelIds, id]
       return { panelIds, focusedId: id, mode: 'focus' as LayoutMode, maximizedId: null }
     })
+    activity.setFocused(id)
     terminals.focus(id)
     persistLayout()
   },
 
   openInWorkspace(id, target) {
     if (target === 'background') {
-      // Keep it out of the visible panels; do not change the workspace.
       persistLayout()
       return
     }
     set((s) => {
       const panelIds = s.panelIds.includes(id) ? s.panelIds : [...s.panelIds, id]
-      const mode: LayoutMode =
-        target === 'current' && (s.mode === 'sphere' || s.mode === 'overview')
-          ? 'grid'
-          : s.mode
+      const mode: LayoutMode = target === 'grid' ? 'grid' : s.mode
       return { panelIds, focusedId: id, mode }
     })
+    activity.setFocused(id)
     persistLayout()
   },
 
@@ -402,21 +439,13 @@ export const useStore = create<AppState>()((set, get) => ({
       return { panelIds, focusedId, maximizedId }
     })
     const f = get().focusedId
+    activity.setFocused(f)
     if (f) terminals.focus(f)
     persistLayout()
   },
 
-  setMaximized(id) {
-    set({ maximizedId: id })
-  },
-
   toggleMaximize(id) {
     set((s) => ({ maximizedId: s.maximizedId === id ? null : id }))
-  },
-
-  toggleSphere() {
-    set((s) => ({ sphereVisible: !s.sphereVisible }))
-    persistLayout()
   },
 
   setGridColumns(n) {
@@ -425,7 +454,6 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   next() {
-    // Cycle focus among the OPEN panels only (no surprise appends / mode flips).
     const { panelIds, focusedId } = get()
     if (!panelIds.length) return
     const idx = panelIds.indexOf(focusedId ?? '')
@@ -446,16 +474,22 @@ export const useStore = create<AppState>()((set, get) => ({
 
   // ---- ui actions ----
   openNewSession() {
-    set({ newSessionOpen: true })
+    set({ newSessionOpen: true, paletteOpen: false })
   },
   closeNewSession() {
     set({ newSessionOpen: false })
   },
   openSettings() {
-    set({ settingsOpen: true })
+    set({ settingsOpen: true, paletteOpen: false })
   },
   closeSettings() {
     set({ settingsOpen: false })
+  },
+  openPalette() {
+    set({ paletteOpen: true })
+  },
+  closePalette() {
+    set({ paletteOpen: false })
   },
   setRenaming(id) {
     set({ renamingId: id })
@@ -465,6 +499,9 @@ export const useStore = create<AppState>()((set, get) => ({
   },
   setSortKey(k) {
     set({ sortKey: k })
+  },
+  setFilter(f) {
+    set({ filter: f })
   },
   toggleSelected(id, additive) {
     set((s) => {
@@ -489,7 +526,7 @@ export const useStore = create<AppState>()((set, get) => ({
   }
 }))
 
-/** Mode helper exported for components. */
+/** True if the mode mounts real interactive terminals. */
 export function isTerminalMode(mode: LayoutMode): boolean {
   return TERMINAL_MODES.includes(mode)
 }

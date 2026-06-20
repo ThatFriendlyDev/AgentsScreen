@@ -44,7 +44,6 @@ export class Store {
             ? rl.panelIds.filter((x: unknown) => typeof x === 'string')
             : [],
           focusedId: typeof rl.focusedId === 'string' ? rl.focusedId : null,
-          sphereVisible: Boolean(rl.sphereVisible),
           gridColumns: Number.isFinite(rl.gridColumns) ? rl.gridColumns : 0
         }
         return {

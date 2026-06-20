@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import '@xterm/xterm/css/xterm.css'
 import './styles/global.css'
+import './styles/dashboard.css'
 import { App } from './App'
 
 const container = document.getElementById('root')
