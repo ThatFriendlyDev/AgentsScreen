@@ -100,6 +100,7 @@ export function buildAppMenu(send: (action: MenuAction) => void): void {
         modeItem('Grid', 'CmdOrCtrl+Shift+G', 'mode-grid'),
         modeItem('Focus', 'CmdOrCtrl+Shift+F', 'mode-focus'),
         modeItem('Split', undefined, 'mode-split'),
+        modeItem('Sphere', undefined, 'mode-sphere'),
         modeItem('Logs', undefined, 'mode-logs')
       ]
     },

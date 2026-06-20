@@ -40,9 +40,13 @@ export function App(): React.JSX.Element {
     }
   }, [])
 
-  // One-second tick drives time-based activity states and "last active" labels.
+  // One-second tick drives time-based activity states, "last active" labels,
+  // and the per-session activity sparkline samples.
   useEffect(() => {
-    const t = setInterval(() => useStore.getState().tick(), 1000)
+    const t = setInterval(() => {
+      activity.sample()
+      useStore.getState().tick()
+    }, 1000)
     return () => clearInterval(t)
   }, [])
 
@@ -133,6 +137,9 @@ function dispatchMenuAction(action: MenuAction): void {
       break
     case 'mode-split':
       s.setMode('split')
+      break
+    case 'mode-sphere':
+      s.setMode('sphere')
       break
     case 'mode-logs':
       s.setMode('logs')

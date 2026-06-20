@@ -28,10 +28,14 @@ export interface SessionMeta {
   exitCode: number | null
   /** Human-readable error (command not found, invalid cwd, etc.). */
   errorMessage: string | null
-  /** Accent color (hex) used across the UI and the 3D sphere node. */
+  /** Accent color (hex) used across the UI and the sphere panels. */
   color: string
   /** Whether the session is pinned/favorited (sorts first, kept visible). */
   pinned: boolean
+  /** OS process id while running (null otherwise). */
+  pid: number | null
+  /** When the current/last run started (null if never started). */
+  startedAt: number | null
 }
 
 /** Input accepted when creating a new session. All fields optional → defaults applied. */

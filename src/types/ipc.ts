@@ -78,6 +78,7 @@ export type MenuAction =
   | 'mode-grid'
   | 'mode-focus'
   | 'mode-split'
+  | 'mode-sphere'
   | 'mode-logs'
 
 /**

@@ -7,11 +7,17 @@ const ACTIVE_MS = 1800
 const IDLE_MS = 12000
 /** Rolling preview buffer depth (lines). */
 const MAX_LINES = 60
+const EMPTY_HISTORY: number[] = []
 
 interface Meta {
   lastOutputAt: number
   unread: number
   bytes: number
+  /** Bytes the user has typed into this session (for token estimate). */
+  inputBytes: number
+  /** Per-second output-byte deltas, for the activity sparkline. */
+  history: number[]
+  lastSampledBytes: number
   /** Completed lines (most recent last), for the lightweight preview. */
   lines: string[]
   /** The in-progress line + cursor column (handles \r overwrites). */
@@ -59,7 +65,18 @@ class SessionActivity {
   private ensure(id: string): Meta {
     let m = this.map.get(id)
     if (!m) {
-      m = { lastOutputAt: 0, unread: 0, bytes: 0, lines: [], cur: '', col: 0, pending: '' }
+      m = {
+        lastOutputAt: 0,
+        unread: 0,
+        bytes: 0,
+        inputBytes: 0,
+        history: [],
+        lastSampledBytes: 0,
+        lines: [],
+        cur: '',
+        col: 0,
+        pending: ''
+      }
       this.map.set(id, m)
     }
     return m
@@ -155,6 +172,29 @@ class SessionActivity {
   }
   bytes(id: string): number {
     return this.map.get(id)?.bytes ?? 0
+  }
+  inputBytes(id: string): number {
+    return this.map.get(id)?.inputBytes ?? 0
+  }
+
+  /** Record bytes the user typed into a session (for the token estimate). */
+  recordInput(id: string, len: number): void {
+    this.ensure(id).inputBytes += len
+  }
+
+  /** Per-second output-byte history for the sparkline (most recent last). */
+  history(id: string): number[] {
+    return this.map.get(id)?.history ?? EMPTY_HISTORY
+  }
+
+  /** Snapshot output rate into each session's history ring (call ~1×/second). */
+  sample(): void {
+    for (const m of this.map.values()) {
+      const delta = m.bytes - m.lastSampledBytes
+      m.lastSampledBytes = m.bytes
+      m.history.push(delta)
+      if (m.history.length > 40) m.history.shift()
+    }
   }
 
   subscribe(id: string, cb: () => void): () => void {

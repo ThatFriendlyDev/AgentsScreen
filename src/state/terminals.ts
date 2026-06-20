@@ -3,6 +3,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import type { Settings } from '../types/session'
+import { activity } from './sessionActivity'
 
 const THEME: ITheme = {
   background: '#0d0e16',
@@ -141,8 +142,11 @@ class TerminalRegistry {
     term.loadAddon(new WebLinksAddon())
     term.open(el)
 
-    // Keystrokes → PTY.
-    term.onData((data) => window.agentAPI.write(id, data))
+    // Keystrokes → PTY (and counted for the token estimate).
+    term.onData((data) => {
+      window.agentAPI.write(id, data)
+      activity.recordInput(id, data.length)
+    })
 
     // Terminal copy/paste without stealing Ctrl+C (which must reach the PTY as
     // SIGINT). Paste goes through xterm so bracketed-paste mode is honored.

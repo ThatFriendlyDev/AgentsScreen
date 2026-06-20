@@ -7,6 +7,7 @@ import {
   FocusIcon,
   SplitIcon,
   DashboardIcon,
+  SphereIcon,
   LogsIcon,
   CommandIcon,
   SearchIcon
@@ -19,6 +20,7 @@ const MODES: { mode: LayoutMode; label: string; Icon: IconComponent }[] = [
   { mode: 'grid', label: 'Grid', Icon: GridIcon },
   { mode: 'focus', label: 'Focus', Icon: FocusIcon },
   { mode: 'split', label: 'Split', Icon: SplitIcon },
+  { mode: 'sphere', label: 'Sphere', Icon: SphereIcon },
   { mode: 'logs', label: 'Logs', Icon: LogsIcon }
 ]
 

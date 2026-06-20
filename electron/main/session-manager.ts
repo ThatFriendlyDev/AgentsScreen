@@ -120,7 +120,9 @@ export class SessionManager extends EventEmitter {
         exitCode: raw.exitCode ?? null,
         errorMessage: status === 'error' ? raw.errorMessage ?? null : null,
         color: isAccentColor(raw.color) ? raw.color.trim() : DEFAULT_ACCENT,
-        pinned: Boolean(raw.pinned)
+        pinned: Boolean(raw.pinned),
+        pid: null,
+        startedAt: Number.isFinite(raw.startedAt) ? raw.startedAt : null
       }
       this.sessions.set(meta.id, {
         meta,
@@ -149,7 +151,9 @@ export class SessionManager extends EventEmitter {
       exitCode: null,
       errorMessage: null,
       color: isAccentColor(input.color) ? input.color.trim() : this.pickColor(),
-      pinned: Boolean(input.pinned)
+      pinned: Boolean(input.pinned),
+      pid: null,
+      startedAt: null
     }
     this.sessions.set(meta.id, {
       meta,
@@ -214,6 +218,8 @@ export class SessionManager extends EventEmitter {
     live.meta.status = 'running'
     live.meta.exitCode = null
     live.meta.errorMessage = null
+    live.meta.pid = proc.pid
+    live.meta.startedAt = Date.now()
     live.meta.lastActiveAt = Date.now()
     this.emit('status', live.meta)
     this.emit('persist')
@@ -230,6 +236,7 @@ export class SessionManager extends EventEmitter {
       this.disposePty(live)
       live.meta.exitCode = exitCode
       live.meta.status = wasStopping ? 'stopped' : 'exited'
+      live.meta.pid = null
       live.meta.lastActiveAt = Date.now()
       this.emit('exit', id, exitCode, signal)
       this.emit('status', live.meta)

@@ -59,6 +59,20 @@ async function run(wc) {
     log('palette', hasPalette)
     await wc.executeJavaScript('window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))')
 
+    // Sphere view: panels around a globe + center panel + details panel.
+    await wc.executeJavaScript(
+      `(() => { const b=[...document.querySelectorAll(".mode-btn")].find(x=>x.title==="Sphere"); if(b) b.click(); })()`
+    )
+    await sleep(1200)
+    const spherePanels = await wc.executeJavaScript('document.querySelectorAll(".sphere-panel").length')
+    const hasCenter = await wc.executeJavaScript('!!document.querySelector(".sphere-panel.center")')
+    const hasDetails = await wc.executeJavaScript('!!document.querySelector(".details-panel")')
+    const hasGlobe = await wc.executeJavaScript('!!document.querySelector(".sphere-grid")')
+    const hasModes = await wc.executeJavaScript('!!document.querySelector(".sphere-modes")')
+    const detailsName = await wc.executeJavaScript('(document.querySelector(".details-name")||{}).textContent || ""')
+    const hasChart = await wc.executeJavaScript('!!document.querySelector(".activity-chart .chart-bar")')
+    log('sphere: panels', spherePanels, 'center', hasCenter, 'details', hasDetails, 'globe', hasGlobe, 'modes', hasModes, 'detailsName', JSON.stringify(detailsName), 'chart', hasChart)
+
     await wc.executeJavaScript(
       `Promise.all(${JSON.stringify(ids)}.map(id => window.agentAPI.removeSession(id)))`,
       true
@@ -66,10 +80,22 @@ async function run(wc) {
     await sleep(400)
 
     const ok =
-      sidebarCount >= 4 && cardCount >= 4 && hasBadge && hasPreviewLine && hasPanel && hasTerminal && hasPalette
+      sidebarCount >= 4 &&
+      cardCount >= 4 &&
+      hasBadge &&
+      hasPreviewLine &&
+      hasPanel &&
+      hasTerminal &&
+      hasPalette &&
+      spherePanels >= 4 &&
+      hasCenter &&
+      hasDetails &&
+      hasGlobe &&
+      hasModes &&
+      detailsName.length > 0
     finish(
       ok ? 0 : 2,
-      `SUCCESS=${ok} sidebar=${sidebarCount} cards=${cardCount} badge=${hasBadge} preview=${hasPreviewLine} active=${hasActive} panel=${hasPanel} term=${hasTerminal} palette=${hasPalette}`
+      `SUCCESS=${ok} sidebar=${sidebarCount} cards=${cardCount} badge=${hasBadge} preview=${hasPreviewLine} active=${hasActive} panel=${hasPanel} term=${hasTerminal} palette=${hasPalette} sphere=${spherePanels} center=${hasCenter} details=${hasDetails} globe=${hasGlobe} modes=${hasModes} chart=${hasChart}`
     )
   } catch (e) {
     finish(3, `EXEC_FAILED ${e && e.message}`)

@@ -3,9 +3,16 @@
  */
 
 /** The available workspace views. */
-export type LayoutMode = 'dashboard' | 'grid' | 'focus' | 'split' | 'logs'
+export type LayoutMode = 'dashboard' | 'grid' | 'focus' | 'split' | 'sphere' | 'logs'
 
-export const LAYOUT_MODES: LayoutMode[] = ['dashboard', 'grid', 'focus', 'split', 'logs']
+export const LAYOUT_MODES: LayoutMode[] = [
+  'dashboard',
+  'grid',
+  'focus',
+  'split',
+  'sphere',
+  'logs'
+]
 
 /** Modes that mount real interactive xterm panels. */
 export const TERMINAL_MODES: LayoutMode[] = ['grid', 'focus', 'split']

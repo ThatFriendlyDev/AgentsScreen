@@ -1,6 +1,7 @@
 import { useStore } from '../../state/store'
 import { DashboardView } from '../dashboard/DashboardView'
 import { LogsView } from '../logs/LogsView'
+import { SphereView } from '../sphere/SphereView'
 import { GridWorkspace } from './GridWorkspace'
 import { FocusWorkspace } from './FocusWorkspace'
 import { SplitWorkspace } from './SplitWorkspace'
@@ -13,6 +14,8 @@ export function Workspace(): React.JSX.Element {
       return <DashboardView />
     case 'logs':
       return <LogsView />
+    case 'sphere':
+      return <SphereView />
     case 'focus':
       return <FocusWorkspace />
     case 'split':
