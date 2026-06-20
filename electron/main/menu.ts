@@ -1,0 +1,97 @@
+import { Menu, type MenuItemConstructorOptions } from 'electron'
+import type { MenuAction } from '../../src/types/ipc'
+
+/**
+ * Build the native application menu. Custom items forward a {@link MenuAction}
+ * to the renderer via `send`. Accelerators here are global to the focused
+ * window, so they work even while a terminal has keyboard focus.
+ *
+ * Edit (copy/paste/etc.) accelerators use `registerAccelerator: false` so they
+ * appear in the menu for discoverability but do NOT intercept the keys — that
+ * lets Ctrl+C reach the terminal as SIGINT and Ctrl+V/Ctrl+A behave as the
+ * shell's line-editing keys. Terminal copy/paste is handled in the renderer via
+ * Ctrl+Shift+C / Ctrl+Shift+V.
+ */
+export function buildAppMenu(send: (action: MenuAction) => void): void {
+  const isMac = process.platform === 'darwin'
+
+  const action = (
+    label: string,
+    accelerator: string | undefined,
+    name: MenuAction
+  ): MenuItemConstructorOptions => ({ label, accelerator, click: () => send(name) })
+
+  const template: MenuItemConstructorOptions[] = [
+    ...(isMac
+      ? [{ role: 'appMenu' as const }]
+      : []),
+    {
+      label: 'File',
+      submenu: [
+        action('New Session…', 'CmdOrCtrl+N', 'new-session'),
+        action('Close Session', 'CmdOrCtrl+W', 'close-session'),
+        { type: 'separator' },
+        action('Settings…', 'CmdOrCtrl+,', 'open-settings'),
+        { type: 'separator' },
+        isMac ? { role: 'close' } : { role: 'quit' }
+      ]
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut', registerAccelerator: false },
+        { role: 'copy', registerAccelerator: false },
+        { role: 'paste', registerAccelerator: false },
+        { role: 'selectAll', registerAccelerator: false }
+      ]
+    },
+    {
+      label: 'Session',
+      submenu: [
+        action('Stop', 'CmdOrCtrl+Shift+X', 'stop-session'),
+        action('Restart', 'CmdOrCtrl+Shift+R', 'restart-session'),
+        action('Rename…', 'F2', 'rename-session'),
+        action('Duplicate', 'CmdOrCtrl+Shift+D', 'duplicate-session'),
+        { type: 'separator' },
+        action('Clear Terminal', 'CmdOrCtrl+Shift+K', 'clear-terminal'),
+        action('Copy Output', 'CmdOrCtrl+Shift+U', 'copy-output'),
+        action('Open Working Directory', 'CmdOrCtrl+Shift+O', 'open-cwd'),
+        { type: 'separator' },
+        // Tab cycling is handled in the renderer (capture-phase keydown) because
+        // Ctrl+Tab is not reliably deliverable as a menu accelerator. Shown here
+        // without registration purely for discoverability.
+        {
+          label: 'Next Session',
+          accelerator: 'Control+Tab',
+          registerAccelerator: false,
+          click: () => send('next-session')
+        },
+        {
+          label: 'Previous Session',
+          accelerator: 'Control+Shift+Tab',
+          registerAccelerator: false,
+          click: () => send('prev-session')
+        }
+      ]
+    },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'reload' },
+        { role: 'forceReload' },
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { type: 'separator' },
+        { role: 'togglefullscreen' }
+      ]
+    }
+  ]
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}

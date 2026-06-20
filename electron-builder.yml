@@ -1,0 +1,29 @@
+appId: com.agentscreens.app
+productName: AgentScreens
+directories:
+  output: release
+  buildResources: build
+files:
+  - out/**/*
+  - package.json
+# The native PTY binaries must stay outside the asar archive so they can be
+# loaded by the OS at runtime.
+asarUnpack:
+  - "**/node_modules/@lydell/node-pty/**"
+  - "**/node_modules/@lydell/node-pty-*/**"
+# We rely on prebuilt native binaries (node-pty-prebuilt-multiarch), so there is
+# no need for electron-builder to recompile native modules at package time.
+npmRebuild: false
+win:
+  target:
+    - nsis
+    - portable
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+mac:
+  target: dmg
+  category: public.app-category.developer-tools
+linux:
+  target: AppImage
+  category: Development

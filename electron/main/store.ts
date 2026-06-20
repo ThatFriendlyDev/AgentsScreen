@@ -1,0 +1,85 @@
+import { app } from 'electron'
+import { join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import type { SessionMeta, Settings } from '../../src/types/session'
+import { DEFAULT_SETTINGS } from '../../src/types/session'
+
+interface PersistShape {
+  version: number
+  sessions: SessionMeta[]
+  settings: Settings
+}
+
+const FILE_NAME = 'agentscreens-state.json'
+
+/**
+ * Tiny JSON-file persistence for session metadata and app settings, stored in
+ * Electron's per-user `userData` directory. Writes are debounced so rapid
+ * status changes don't thrash the disk; `flush()` forces a synchronous write
+ * (used on quit).
+ */
+export class Store {
+  private file: string
+  private data: PersistShape
+  private saveTimer: NodeJS.Timeout | null = null
+
+  constructor() {
+    const dir = app.getPath('userData')
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+    this.file = join(dir, FILE_NAME)
+    this.data = this.read()
+  }
+
+  private read(): PersistShape {
+    try {
+      if (existsSync(this.file)) {
+        const raw = JSON.parse(readFileSync(this.file, 'utf8'))
+        return {
+          version: 1,
+          sessions: Array.isArray(raw.sessions) ? raw.sessions : [],
+          settings: { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) }
+        }
+      }
+    } catch (err) {
+      console.error('[store] Failed to read state, starting fresh:', err)
+    }
+    return { version: 1, sessions: [], settings: { ...DEFAULT_SETTINGS } }
+  }
+
+  getSessions(): SessionMeta[] {
+    return this.data.sessions
+  }
+
+  getSettings(): Settings {
+    return this.data.settings
+  }
+
+  setSessions(sessions: SessionMeta[]): void {
+    this.data.sessions = sessions
+    this.scheduleSave()
+  }
+
+  setSettings(patch: Partial<Settings>): Settings {
+    this.data.settings = { ...this.data.settings, ...patch }
+    this.scheduleSave()
+    return this.data.settings
+  }
+
+  private scheduleSave(): void {
+    if (this.saveTimer) clearTimeout(this.saveTimer)
+    this.saveTimer = setTimeout(() => this.flush(), 250)
+  }
+
+  /** Write state to disk immediately. */
+  flush(): void {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer)
+      this.saveTimer = null
+    }
+    try {
+      writeFileSync(this.file, JSON.stringify(this.data, null, 2), 'utf8')
+    } catch (err) {
+      console.error('[store] Failed to persist state:', err)
+    }
+  }
+}
