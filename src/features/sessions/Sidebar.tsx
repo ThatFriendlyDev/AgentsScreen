@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useStore, type SortKey } from '../../state/store'
 import type { SessionMeta, SessionStatus } from '../../types/session'
 import { activity, deriveActivity } from '../../state/sessionActivity'
@@ -54,6 +54,7 @@ export function Sidebar(): React.JSX.Element {
   const openNewSession = useStore((s) => s.openNewSession)
   useStore((s) => s.nowTick) // re-evaluate waiting filter each second
   const [menu, setMenu] = useState<MenuPos | null>(null)
+  const closeMenu = useCallback(() => setMenu(null), [])
 
   const now = Date.now()
   const q = search.trim().toLowerCase()
@@ -130,7 +131,7 @@ export function Sidebar(): React.JSX.Element {
       </div>
 
       {menu && menuSession && (
-        <SessionContextMenu pos={menu} session={menuSession} onClose={() => setMenu(null)} />
+        <SessionContextMenu pos={menu} session={menuSession} onClose={closeMenu} />
       )}
     </aside>
   )

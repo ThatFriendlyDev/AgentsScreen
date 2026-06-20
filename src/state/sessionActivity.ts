@@ -17,6 +17,30 @@ interface Meta {
   /** The in-progress line + cursor column (handles \r overwrites). */
   cur: string
   col: number
+  /** A trailing escape sequence split across chunks, carried to the next chunk. */
+  pending: string
+}
+
+/**
+ * Length of a trailing INCOMPLETE escape sequence in `s` (0 if none), so it can
+ * be carried to the next chunk instead of leaking as visible garbage. Bounded.
+ */
+function trailingPartialEscape(s: string): number {
+  const k = s.lastIndexOf('\x1b')
+  if (k === -1) return 0
+  const tail = s.slice(k)
+  if (tail.length === 1) return 1 // lone ESC
+  const c1 = tail[1]
+  if (c1 === '[') {
+    if (/^\x1b\[[0-9;?]*[ -/]*[@-~]/.test(tail)) return 0 // complete CSI
+    return Math.min(tail.length, 64) // incomplete CSI
+  }
+  if (c1 === ']') {
+    if (/\x07|\x1b\\/.test(tail)) return 0 // terminated OSC
+    return Math.min(tail.length, 256) // incomplete OSC
+  }
+  if (/^\x1b[@-Z\\-_]/.test(tail)) return 0 // complete single-char escape
+  return Math.min(tail.length, 4)
 }
 
 /**
@@ -35,7 +59,7 @@ class SessionActivity {
   private ensure(id: string): Meta {
     let m = this.map.get(id)
     if (!m) {
-      m = { lastOutputAt: 0, unread: 0, bytes: 0, lines: [], cur: '', col: 0 }
+      m = { lastOutputAt: 0, unread: 0, bytes: 0, lines: [], cur: '', col: 0, pending: '' }
       this.map.set(id, m)
     }
     return m
@@ -57,11 +81,22 @@ class SessionActivity {
    * backspace — enough for a readable log tail without a terminal emulator.
    */
   private appendOutput(m: Meta, data: string): void {
-    const clean = data
+    // Re-attach any escape sequence that was split across the previous chunk,
+    // and hold back a new trailing partial so it isn't stripped as garbage.
+    let input = m.pending + data
+    m.pending = ''
+    const partial = trailingPartialEscape(input)
+    if (partial > 0) {
+      m.pending = input.slice(input.length - partial)
+      input = input.slice(0, input.length - partial)
+    }
+
+    const clean = input
       .replace(/\x1b\][\s\S]*?(?:\x07|\x1b\\)/g, '') // OSC (e.g. window title)
       .replace(/\x1b[@-Z\\-_]/g, '') // single-char escapes (e.g. ESC( )
       .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '') // CSI (colors, cursor moves)
       .replace(/\t/g, '  ')
+
     for (let i = 0; i < clean.length; i++) {
       const ch = clean[i]
       const code = clean.charCodeAt(i)
@@ -77,9 +112,17 @@ class SessionActivity {
       } else if (code < 32) {
         // drop remaining control characters
       } else {
-        if (m.col >= m.cur.length) m.cur = m.cur.padEnd(m.col) + ch
+        // Fast path: appending at the end (the common case) avoids rebuilding
+        // the whole string, keeping ingestion near-linear.
+        if (m.col === m.cur.length) m.cur += ch
+        else if (m.col > m.cur.length) m.cur = m.cur.padEnd(m.col) + ch
         else m.cur = m.cur.slice(0, m.col) + ch + m.cur.slice(m.col + 1)
         m.col++
+        // Bound a pathological line that never receives a newline.
+        if (m.cur.length > 4000) {
+          m.cur = m.cur.slice(-2000)
+          m.col = m.cur.length
+        }
       }
     }
   }
@@ -134,12 +177,13 @@ class SessionActivity {
     this.dirty.add(id)
     if (this.scheduled) return
     this.scheduled = true
-    requestAnimationFrame(() => {
+    // Coalesce bursts to ~10fps so heavy output never causes a re-render storm.
+    setTimeout(() => {
       this.scheduled = false
       const ids = this.dirty
       this.dirty = new Set()
       for (const sid of ids) this.listeners.get(sid)?.forEach((cb) => cb())
-    })
+    }, 100)
   }
 }
 

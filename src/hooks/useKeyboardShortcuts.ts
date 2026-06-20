@@ -7,7 +7,7 @@ import { useStore } from '../state/store'
  * (Ctrl+N / Ctrl+W) are handled by the native menu accelerators instead.
  *
  * - Ctrl/Cmd+Tab / +Shift+Tab → next / previous session
- * - Ctrl/Cmd+Shift+G / F / O   → grid / focus / sphere mode
+ * - Ctrl/Cmd+Shift+G / F / O   → grid / focus / dashboard view
  * - Ctrl/Cmd+1..9              → focus workspace slot
  */
 export function useKeyboardShortcuts(): void {

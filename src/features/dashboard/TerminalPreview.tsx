@@ -1,14 +1,14 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { memo, useEffect, useReducer, useRef, useState } from 'react'
 import { activity } from '../../state/sessionActivity'
 
 /**
  * Lightweight, readable terminal preview for a dashboard card: the last `rows`
  * lines of a session's output, from a rolling text buffer (no per-session
- * terminal emulator, so it scales to many sessions). Only renders while the
- * card is on-screen (IntersectionObserver) and re-renders at most once per
- * animation frame on output.
+ * terminal emulator, so it scales). Only renders while the card is on-screen
+ * (IntersectionObserver) and re-renders only on its own throttled output —
+ * memoized so a parent's 1s tick re-render never recomputes it.
  */
-export function TerminalPreview({
+function TerminalPreviewImpl({
   sessionId,
   started,
   rows = 12
@@ -32,9 +32,10 @@ export function TerminalPreview({
     return () => io.disconnect()
   }, [])
 
+  // Subscribe to (throttled) output only while visible. The visible->true state
+  // change already triggers a render that reads current output, so no extra bump.
   useEffect(() => {
     if (!visible) return
-    bump()
     return activity.subscribe(sessionId, bump)
   }, [visible, sessionId])
 
@@ -54,3 +55,5 @@ export function TerminalPreview({
     </div>
   )
 }
+
+export const TerminalPreview = memo(TerminalPreviewImpl)

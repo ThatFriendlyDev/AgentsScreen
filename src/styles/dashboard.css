@@ -572,6 +572,8 @@
 /* =========================== Context menu ============================ */
 .context-menu {
   min-width: 190px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   background: var(--bg-3);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);

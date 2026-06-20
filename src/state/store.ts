@@ -105,8 +105,9 @@ function writeLayout(): void {
   const s = useStore.getState()
   const ids = new Set(s.sessions.map((x) => x.id))
   const panelIds = s.panelIds.filter((id) => ids.has(id))
-  const focusedId =
-    s.focusedId && panelIds.includes(s.focusedId) ? s.focusedId : (panelIds[0] ?? null)
+  // focusedId need not be a panel (Dashboard/Logs focus an unopened session);
+  // keep it as long as the session still exists.
+  const focusedId = s.focusedId && ids.has(s.focusedId) ? s.focusedId : (panelIds[0] ?? null)
   void api
     .setLayout({ mode: s.mode, panelIds, focusedId, gridColumns: s.gridColumns })
     .catch((err) => console.error('persistLayout failed:', err))
@@ -157,6 +158,24 @@ function deriveEvent(prev: SessionMeta | undefined, meta: SessionMeta): SessionE
     detail,
     at: Date.now()
   }
+}
+
+/**
+ * Ordered session ids for keyboard navigation: the open panels in terminal
+ * modes, or all sessions (pinned-first, most-recent) in Dashboard/Logs.
+ */
+function navOrder(s: AppState): string[] {
+  if (TERMINAL_MODES.includes(s.mode)) return s.panelIds
+  return s.sessions
+    .slice()
+    .sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
+      return (
+        Math.max(b.lastActiveAt, activity.lastOutputAt(b.id)) -
+        Math.max(a.lastActiveAt, activity.lastOutputAt(a.id))
+      )
+    })
+    .map((x) => x.id)
 }
 
 export const useStore = create<AppState>()((set, get) => ({
@@ -369,7 +388,14 @@ export const useStore = create<AppState>()((set, get) => ({
 
   // ---- workspace actions ----
   setMode(mode) {
-    set({ mode, maximizedId: null })
+    set((s) => {
+      // Focus mode renders the focused session as the big terminal — make sure
+      // it is actually an open panel so the center can never diverge.
+      if (mode === 'focus' && s.focusedId && !s.panelIds.includes(s.focusedId)) {
+        return { mode, maximizedId: null, panelIds: [...s.panelIds, s.focusedId] }
+      }
+      return { mode, maximizedId: null }
+    })
     persistLayout()
   },
 
@@ -454,21 +480,23 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   next() {
-    const { panelIds, focusedId } = get()
-    if (!panelIds.length) return
-    const idx = panelIds.indexOf(focusedId ?? '')
-    get().selectSession(panelIds[(idx + 1 + panelIds.length) % panelIds.length])
+    const s = get()
+    const order = navOrder(s)
+    if (!order.length) return
+    const idx = order.indexOf(s.focusedId ?? '')
+    get().selectSession(order[(idx + 1 + order.length) % order.length])
   },
 
   prev() {
-    const { panelIds, focusedId } = get()
-    if (!panelIds.length) return
-    const idx = panelIds.indexOf(focusedId ?? '')
-    get().selectSession(panelIds[(idx - 1 + panelIds.length) % panelIds.length])
+    const s = get()
+    const order = navOrder(s)
+    if (!order.length) return
+    const idx = order.indexOf(s.focusedId ?? '')
+    get().selectSession(order[(idx - 1 + order.length) % order.length])
   },
 
   focusSlot(index) {
-    const id = get().panelIds[index]
+    const id = navOrder(get())[index]
     if (id) get().selectSession(id)
   },
 

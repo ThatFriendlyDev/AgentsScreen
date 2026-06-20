@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { useStore } from '../../state/store'
 import type { SessionEvent } from '../../types/workspace'
 import { relativeTime } from '../dashboard/format'
@@ -13,9 +14,11 @@ const KIND_META: Record<SessionEvent['kind'], { label: string; cls: string }> = 
 /** Chronological lifecycle/activity event feed across all sessions. */
 export function LogsView(): React.JSX.Element {
   const events = useStore((s) => s.events)
-  const selectSession = useStore((s) => s.selectSession)
+  const sessions = useStore((s) => s.sessions)
+  const focusSessionLarge = useStore((s) => s.focusSessionLarge)
   useStore((s) => s.nowTick) // refresh relative times
   const now = Date.now()
+  const liveById = new Map(sessions.map((s) => [s.id, s]))
 
   return (
     <main className="workspace logs-view">
@@ -31,21 +34,19 @@ export function LogsView(): React.JSX.Element {
         ) : (
           <table className="logs-table">
             <tbody>
-              {events.map((e) => (
-                <tr key={e.id} className="logs-row" onClick={() => selectSession(e.sessionId)}>
-                  <td className="logs-time">{relativeTime(e.at, now)}</td>
-                  <td className="logs-session">
-                    <span className="logs-dot" style={{ background: e.color }} />
-                    {e.name}
-                  </td>
-                  <td className="logs-kind">
-                    <span className={`ev-tag ${KIND_META[e.kind].cls}`}>{KIND_META[e.kind].label}</span>
-                  </td>
-                  <td className="logs-detail" title={e.detail}>
-                    {e.detail}
-                  </td>
-                </tr>
-              ))}
+              {events.map((e) => {
+                const live = liveById.get(e.sessionId)
+                return (
+                  <LogRow
+                    key={e.id}
+                    event={e}
+                    name={live ? live.name : e.name}
+                    color={live ? live.color : e.color}
+                    time={relativeTime(e.at, now)}
+                    focus={focusSessionLarge}
+                  />
+                )
+              })}
             </tbody>
           </table>
         )}
@@ -53,3 +54,35 @@ export function LogsView(): React.JSX.Element {
     </main>
   )
 }
+
+/** Memoized so the 1s tick only re-renders rows whose relative time changed. */
+const LogRow = memo(function LogRow({
+  event,
+  name,
+  color,
+  time,
+  focus
+}: {
+  event: SessionEvent
+  name: string
+  color: string
+  time: string
+  focus: (id: string) => void
+}): React.JSX.Element {
+  const meta = KIND_META[event.kind]
+  return (
+    <tr className="logs-row" onClick={() => focus(event.sessionId)}>
+      <td className="logs-time">{time}</td>
+      <td className="logs-session">
+        <span className="logs-dot" style={{ background: color }} />
+        {name}
+      </td>
+      <td className="logs-kind">
+        <span className={`ev-tag ${meta.cls}`}>{meta.label}</span>
+      </td>
+      <td className="logs-detail" title={event.detail}>
+        {event.detail}
+      </td>
+    </tr>
+  )
+})
