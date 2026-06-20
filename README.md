@@ -1,12 +1,11 @@
 # AgentScreens
 
 A desktop app for running and monitoring many **Claude Code** CLI agents at once
-in a single, visually rich window. See **multiple terminals simultaneously** in a
-multi-panel workspace, and browse all of your agents in a rotatable **3D sphere
-navigator**.
+in a single window. A dense **Mission Control dashboard** shows every agent as a
+live card; a **multi-panel workspace** shows multiple real terminals at the same
+time.
 
-Built with **Electron · React · TypeScript · Vite · xterm.js · node-pty ·
-React Three Fiber + Three.js · Zustand**.
+Built with **Electron · React · TypeScript · Vite · xterm.js · node-pty · Zustand**.
 
 ![status: running / stopped / exited / error](https://img.shields.io/badge/sessions-running%20%C2%B7%20stopped%20%C2%B7%20exited%20%C2%B7%20error-7aa2f7)
 
@@ -14,14 +13,17 @@ React Three Fiber + Three.js · Zustand**.
 
 ## Features
 
+- 🛰️ **Mission Control dashboard** — every session as a live card with status,
+  **activity** (active / waiting / idle / errored …), a **readable live output
+  preview**, unread badge, and quick actions. Click to focus, double-click to
+  enlarge. Optional grouping by project.
 - 🖥️ **Real interactive terminals** — full ANSI color, TUI prompts, `Ctrl+C`,
   resize, and preserved scrollback (xterm.js + node-pty).
-- 🧩 **Multi-panel workspace** — see 2, 4, 6+ sessions at once. Switch between
-  **Grid**, **Focus**, **Split**, **Overview**, and **Sphere** layout modes;
-  maximize any panel temporarily. Background sessions keep running.
-- 🌐 **3D sphere navigator** — every session is a glowing orb on a rotatable
-  sphere; drag to rotate, hover for details, click to focus, double-click to
-  enlarge. Available full-screen or as a floating mini overlay.
+- 🧩 **Multi-panel workspace** — see 2, 4, 6+ real terminals at once. Switch
+  between **Dashboard**, **Grid** (2/3/Auto columns), **Focus**, **Split**, and
+  **Logs**; maximize any panel temporarily. Background sessions keep running.
+- ⌘ **Command palette** (`Ctrl+K`) — fuzzy quick actions for everything.
+- 📜 **Activity log** — a chronological feed of session start/stop/exit/error.
 - ⚙️ **Per-session config** — name, command, working directory, environment
   variables, auto-start, **accent color**, and **pin/favorite**.
 - 🔁 **Full lifecycle controls** — new, stop, restart, rename, duplicate, clear,
@@ -109,40 +111,41 @@ npm run typecheck      # tsc --noEmit for main + renderer
    - **Start immediately** — checked by default.
 3. Choose **Open as** (current view / add to workspace / background only), an
    accent color, and whether to **Start immediately**.
-4. Click **Create session**. A panel appears and `claude` starts running.
-5. Create more sessions — they tile into the workspace and appear as orbs in the
-   sphere. Each keeps running in the background.
+4. Click **Create session**. `claude` starts and appears as a card in the
+   Dashboard (and a panel if you chose to add it to the workspace).
+5. Create more sessions — each keeps running in the background and shows up live
+   in Mission Control.
 
 ---
 
-## Workspace modes
+## Views
 
-Switch modes from the toolbar (or the **Layout** menu / shortcuts):
+Switch views from the toolbar (or the **Layout** menu / shortcuts):
 
-- **Grid** — all open panels tiled (auto columns). The main "see everything" view.
-- **Focus** — one large panel plus a filmstrip of the others; click a thumbnail
-  to promote it.
-- **Split** — open panels side by side as equal columns.
-- **Overview** — a gallery card for *every* session; click a card to open it.
-- **Sphere** — the full-screen 3D navigator.
+- **Dashboard** (Mission Control) — a responsive grid of live cards, one per
+  session: status, activity, command, working dir, last-active, unread badge, a
+  readable live output preview, and quick actions. **Click** a card to focus the
+  session; **double-click** to enlarge it into Focus. Filter chips
+  (All / Running / Waiting / Errored / Pinned), search, and an optional
+  **Group by project** toggle. This is the main "which agent needs me?" view.
+- **Grid** — tiled real interactive terminals; choose **2 / 3 / Auto** columns.
+- **Focus** — one large interactive terminal plus a rail of readable previews of
+  the other sessions; click a preview to switch.
+- **Split** — up to four terminals as equal side-by-side columns.
+- **Logs** — a chronological feed of lifecycle events (created / started /
+  stopped / exited / error) across all sessions; click a row to focus it.
 
-Double-click a panel's maximize button (or use the panel menu) to temporarily
-enlarge it. The sidebar lists every session; click one to bring it into the
-workspace, `Ctrl`-click to multi-select.
+Maximize a panel temporarily from its title bar. The sidebar lists every session
+with its activity, unread badge, and short working dir — click to select,
+double-click to enlarge, right-click for a context menu.
 
-## The 3D sphere navigator
+### Activity states
 
-The sphere is the signature way to browse many agents at once:
-
-- Each session is an **orb** placed on the sphere (evenly distributed). Its color
-  is the session accent; **running** orbs pulse/glow, and status is reflected in
-  the glow intensity.
-- **Drag** to rotate (it also auto-rotates slowly), **scroll** to zoom.
-- **Hover** an orb for a details card (name, command, status, directory).
-- **Click** an orb to focus that session in the workspace; **double-click** to
-  open it large in Focus mode. The focused orb is ringed and highlighted.
-- Use it **full-screen** (Sphere mode) or as a **floating mini overlay** in other
-  modes — toggle the overlay from the toolbar sphere button.
+Each running session is classified from its output timing: **active** (just
+produced output), **waiting** (paused — likely waiting for input), or **idle**
+(quiet for a while). Stopped / exited / errored come from the process status.
+These show on cards and sidebar rows so you can tell at a glance which agent to
+look at next.
 
 ---
 
@@ -153,8 +156,9 @@ The sphere is the signature way to browse many agents at once:
 | `Ctrl+N` | New session |
 | `Ctrl+W` | Close focused panel |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous session |
+| `Ctrl+K` | Command palette |
 | `Ctrl+1` … `Ctrl+9` | Focus workspace slot 1–9 |
-| `Ctrl+Shift+G` / `F` / `O` | Grid / Focus / Sphere mode |
+| `Ctrl+Shift+G` / `F` / `O` | Grid / Focus / Dashboard view |
 | `Ctrl+Shift+X` | Stop focused session |
 | `Ctrl+Shift+R` | Restart focused session |
 | `F2` | Rename focused session |
@@ -181,20 +185,21 @@ electron/
   preload/     Typed contextBridge API exposed as window.agentAPI
 src/
   types/       Shared types: session, workspace layout, IPC contracts
-  state/       Zustand store + reparenting xterm.js terminal registry
+  state/       Zustand store, reparenting xterm.js registry, activity/output buffer
   hooks/       useKeyboardShortcuts
-  components/   Shared UI (Toolbar, Modal, PopMenu, Icons, StatusDot, RenameInput)
+  components/   Shared UI (Toolbar, Modal, PopMenu, ContextMenu, CommandPalette, Icons…)
   features/
     sessions/  Sidebar, New Session + Settings modals, ColorPicker
-    workspace/ Workspace, SessionPanel, TerminalMount (layout modes)
-    sphere/    SphereNavigator, SessionNode, sphereLayout (React Three Fiber)
+    dashboard/ Mission Control: DashboardView, SessionCard, TerminalPreview, ActivityBadge
+    workspace/ Grid/Focus/Split workspaces, SessionPanel, TerminalMount
+    logs/      Activity log view
   styles/      Dark / neon theme
 docs/          Design spec
 ```
 
 State is persisted to `agentscreens-state.json` in Electron's per-user
 `userData` directory (e.g. `%APPDATA%/AgentScreens` on Windows) — sessions,
-settings, and layout (mode, open panels, focus, sphere overlay).
+settings, and layout (view mode, open panels, focus, grid columns).
 
 ### How terminals stay alive across layouts
 
@@ -253,30 +258,29 @@ because the machine runs **Node 20.14**. The latest versions require Node
 Switch sessions once (the terminal re-fits on activation), or resize the window
 slightly. Each terminal re-fits via a `ResizeObserver`.
 
-### The 3D sphere is blank or slow
+### A dashboard card shows "waiting for output…"
 
-The sphere uses WebGL (React Three Fiber). It needs a working GPU/WebGL context;
-on a machine with WebGL disabled it may not render. It is tuned for ~10–30
-sessions; with very many sessions, prefer Grid/Overview. The mini overlay runs a
-second small WebGL canvas — hide it (toolbar sphere button) if you don't need it.
+The preview shows the session's recent output. A session that hasn't printed
+anything yet (or a quiet TUI) will show this until it produces output. The
+preview is a readable text tail (not a pixel-perfect mirror of a full-screen
+TUI); open the session in Grid/Focus for the exact interactive terminal.
 
 ---
 
 ## Known limitations
 
-- **Split mode** shows up to 4 equal columns (no draggable dividers yet) and is
-  intended as a quick side-by-side; use Grid for many panels.
-- The sphere uses WebGL; the full Sphere mode and the mini overlay are shown one
-  at a time (never both), but each spins up its own GL context when opened.
-- **Overview** cards show metadata, not live terminal previews (the live terminal
-  shows when a session is opened into the workspace).
+- Dashboard **previews are a text tail** (last lines of output), not a
+  pixel-perfect mirror of a full-screen TUI — open Grid/Focus for the exact
+  interactive terminal. This keeps previews cheap with many sessions.
+- **Split mode** shows up to 4 equal columns (no draggable dividers yet); use
+  Grid for many panels.
+- "Waiting for input" is a heuristic from output inactivity, not a true read on
+  the agent's prompt state.
 - `Ctrl+W` closes the focused **panel** (the agent keeps running); deleting a
-  session is a separate, explicit action (panel menu / sidebar) and confirms when
-  a process is running.
+  session is a separate, explicit action (card/sidebar menu) and confirms when a
+  process is running.
 - Packaging signed installers needs Windows Developer Mode / admin (see above);
   unpacked builds work without it.
-- The renderer bundle is large (Three.js); this is expected for a desktop app and
-  does not affect runtime.
 
 ---
 
