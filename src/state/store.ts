@@ -72,6 +72,8 @@ interface AppState {
   // ---- workspace actions ----
   setMode(mode: LayoutMode): void
   selectSession(id: string): void
+  /** Clear focus + multi-selection (e.g. clicking empty space in the sphere). */
+  deselect(): void
   focusSession(id: string): void
   focusSessionLarge(id: string): void
   openInWorkspace(id: string, target: LayoutTarget): void
@@ -418,6 +420,12 @@ export const useStore = create<AppState>()((set, get) => ({
     })
     activity.setFocused(id)
     terminals.focus(id)
+    persistLayout()
+  },
+
+  deselect() {
+    set({ focusedId: null, selectedIds: new Set() })
+    activity.setFocused(null)
     persistLayout()
   },
 

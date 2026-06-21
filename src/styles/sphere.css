@@ -59,41 +59,30 @@
   pointer-events: none;
 }
 
-/* ---- Floating panel ---- */
-.sphere-panel {
+/* ---- Canvas + floating panel (rendered inside drei <Html transform>) ---- */
+.sphere-canvas {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 212px;
-  background: rgba(12, 15, 26, 0.82);
+  inset: 0;
+}
+.sphere-panel {
+  width: 230px;
+  background: rgba(11, 14, 24, 0.92);
   border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border-strong));
   border-radius: 12px;
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent),
-    0 10px 32px rgba(0, 0, 0, 0.55),
+    0 10px 32px rgba(0, 0, 0, 0.6),
     0 0 26px -8px var(--accent);
-  backdrop-filter: blur(7px);
   overflow: hidden;
-  will-change: transform, opacity;
   cursor: pointer;
 }
 .sphere-panel.center {
-  position: relative;
-  left: auto;
-  top: auto;
-  transform: none !important;
-  opacity: 1 !important;
-  width: 364px;
-  z-index: 700;
-  pointer-events: auto;
+  width: 330px;
   border-color: var(--accent);
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
     0 18px 50px rgba(0, 0, 0, 0.6),
     0 0 60px -10px var(--accent);
-}
-.sphere-panel.focused:not(.center) {
-  border-color: var(--accent);
 }
 .sp-head {
   display: flex;
@@ -234,6 +223,17 @@
   background: var(--bg-1);
   border-left: 1px solid var(--border);
   overflow-y: auto;
+}
+.details-empty {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--text-dim);
+  gap: 6px;
+}
+.details-empty .muted {
+  color: var(--text-faint);
+  font-size: 12px;
 }
 .details-head {
   display: flex;

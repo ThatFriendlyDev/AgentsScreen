@@ -1,4 +1,3 @@
-import { forwardRef } from 'react'
 import type { SessionMeta } from '../../types/session'
 import type { ActivityState } from '../../types/workspace'
 import { useStore } from '../../state/store'
@@ -16,33 +15,33 @@ function badgeFor(session: SessionMeta, state: ActivityState): string {
 }
 
 /**
- * A floating terminal card on the sphere. Presentational + `data-session-id`
- * (the stage handles click/drag and animates the transform via the ref).
+ * The DOM content for a floating sphere card — rendered inside a drei <Html>
+ * placed in the 3D scene. `data-session-id` lets the scene resolve clicks.
  */
-export const SpherePanel = forwardRef<HTMLDivElement, { session: SessionMeta; center?: boolean }>(
-  function SpherePanel({ session, center = false }, ref) {
-    const started = useStore((s) => s.startedIds).has(session.id)
-    const focusedId = useStore((s) => s.focusedId)
-    // The center card is the de-facto selected session even if focusedId is stale.
-    const focused = center || focusedId === session.id
-    const { state } = useSessionActivity(session)
-    const badge = badgeFor(session, state)
+export function SpherePanel({
+  session,
+  center = false
+}: {
+  session: SessionMeta
+  center?: boolean
+}): React.JSX.Element {
+  const started = useStore((s) => s.startedIds).has(session.id)
+  const { state } = useSessionActivity(session)
+  const badge = badgeFor(session, state)
 
-    return (
-      <div
-        ref={ref}
-        data-session-id={session.id}
-        className={`sphere-panel ${center ? 'center' : 'orbit'} ${focused ? 'focused' : ''} act-${state}`}
-        style={{ ['--accent' as string]: session.color }}
-      >
-        <div className="sp-head">
-          <span className="sp-dot" />
-          <span className="sp-name">{session.name}</span>
-          <span className={`sp-badge badge-${badge.toLowerCase()}`}>{badge}</span>
-        </div>
-        <div className="sp-cwd">{shortCwd(session.cwd)}</div>
-        <TerminalPreview sessionId={session.id} started={started} rows={center ? 9 : 6} />
+  return (
+    <div
+      data-session-id={session.id}
+      className={`sphere-panel ${center ? 'center' : 'orbit'} act-${state}`}
+      style={{ ['--accent' as string]: session.color }}
+    >
+      <div className="sp-head">
+        <span className="sp-dot" />
+        <span className="sp-name">{session.name}</span>
+        <span className={`sp-badge badge-${badge.toLowerCase()}`}>{badge}</span>
       </div>
-    )
-  }
-)
+      <div className="sp-cwd">{shortCwd(session.cwd)}</div>
+      <TerminalPreview sessionId={session.id} started={started} rows={center ? 9 : 6} always />
+    </div>
+  )
+}

@@ -51,37 +51,12 @@ export function slotsFor(mode: SphereMode, count: number): Slot[] {
   return out
 }
 
-export interface Projected {
-  /** Screen offset from center, in unit-sphere space (multiply by radius). */
-  x: number
-  y: number
-  z: number
-  scale: number
-  opacity: number
-  tiltX: number // deg
-  tiltY: number // deg
-}
-
-/** Project a slot to screen space given the current rotation (radians). */
-export function project(slot: Slot, rx: number, ry: number): Projected {
+/** Convert a lon/lat slot to a 3D position on a sphere of the given radius. */
+export function positionFor(slot: Slot, radius: number): [number, number, number] {
   const cl = Math.cos(slot.lat)
-  const x = cl * Math.sin(slot.lon)
-  const y = Math.sin(slot.lat)
-  const z = cl * Math.cos(slot.lon)
-
-  // yaw (around Y), then pitch (around X)
-  const cy = Math.cos(ry)
-  const sy = Math.sin(ry)
-  const x1 = x * cy + z * sy
-  const z1 = -x * sy + z * cy
-
-  const cx = Math.cos(rx)
-  const sx = Math.sin(rx)
-  const y2 = y * cx - z1 * sx
-  const z2 = y * sx + z1 * cx
-  const x2 = x1
-
-  const scale = 0.5 + ((z2 + 1) / 2) * 0.6
-  const opacity = Math.max(0.1, Math.min(1, (z2 + 0.5) / 1.05))
-  return { x: x2, y: -y2, z: z2, scale, opacity, tiltY: x2 * 24, tiltX: -y2 * 14 }
+  return [
+    cl * Math.sin(slot.lon) * radius,
+    Math.sin(slot.lat) * radius,
+    cl * Math.cos(slot.lon) * radius
+  ]
 }

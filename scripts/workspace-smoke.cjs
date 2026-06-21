@@ -50,7 +50,11 @@ async function run(wc) {
     await sleep(900)
     const hasPanel = await wc.executeJavaScript('!!document.querySelector(".panel")')
     const hasTerminal = await wc.executeJavaScript('!!document.querySelector(".terminal-mount .xterm")')
-    log('after enlarge: panel', hasPanel, 'liveTerminal', hasTerminal)
+    // Focus-mode bug was a zero-height (collapsed) terminal — verify it has size.
+    const focusTermHeight = await wc.executeJavaScript(
+      '(document.querySelector(".focus-center .terminal-mount")||{}).clientHeight || 0'
+    )
+    log('after enlarge: panel', hasPanel, 'liveTerminal', hasTerminal, 'focusTermHeight', focusTermHeight)
 
     // Command palette opens.
     await wc.executeJavaScript('window.dispatchEvent(new KeyboardEvent("keydown",{key:"k",code:"KeyK",ctrlKey:true,bubbles:true}))')
@@ -59,19 +63,19 @@ async function run(wc) {
     log('palette', hasPalette)
     await wc.executeJavaScript('window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))')
 
-    // Sphere view: panels around a globe + center panel + details panel.
+    // Sphere view (WebGL): live panels on a globe + center panel + details panel.
     await wc.executeJavaScript(
       `(() => { const b=[...document.querySelectorAll(".mode-btn")].find(x=>x.title==="Sphere"); if(b) b.click(); })()`
     )
-    await sleep(1200)
+    await sleep(2200)
     const spherePanels = await wc.executeJavaScript('document.querySelectorAll(".sphere-panel").length')
     const hasCenter = await wc.executeJavaScript('!!document.querySelector(".sphere-panel.center")')
     const hasDetails = await wc.executeJavaScript('!!document.querySelector(".details-panel")')
-    const hasGlobe = await wc.executeJavaScript('!!document.querySelector(".sphere-grid")')
+    const hasCanvas = await wc.executeJavaScript('!!document.querySelector(".sphere-canvas canvas")')
     const hasModes = await wc.executeJavaScript('!!document.querySelector(".sphere-modes")')
     const detailsName = await wc.executeJavaScript('(document.querySelector(".details-name")||{}).textContent || ""')
     const hasChart = await wc.executeJavaScript('!!document.querySelector(".activity-chart .chart-bar")')
-    log('sphere: panels', spherePanels, 'center', hasCenter, 'details', hasDetails, 'globe', hasGlobe, 'modes', hasModes, 'detailsName', JSON.stringify(detailsName), 'chart', hasChart)
+    log('sphere: panels', spherePanels, 'center', hasCenter, 'details', hasDetails, 'canvas', hasCanvas, 'modes', hasModes, 'detailsName', JSON.stringify(detailsName), 'chart', hasChart)
 
     await wc.executeJavaScript(
       `Promise.all(${JSON.stringify(ids)}.map(id => window.agentAPI.removeSession(id)))`,
@@ -87,15 +91,16 @@ async function run(wc) {
       hasPanel &&
       hasTerminal &&
       hasPalette &&
+      focusTermHeight > 120 &&
       spherePanels >= 4 &&
       hasCenter &&
       hasDetails &&
-      hasGlobe &&
+      hasCanvas &&
       hasModes &&
       detailsName.length > 0
     finish(
       ok ? 0 : 2,
-      `SUCCESS=${ok} sidebar=${sidebarCount} cards=${cardCount} badge=${hasBadge} preview=${hasPreviewLine} active=${hasActive} panel=${hasPanel} term=${hasTerminal} palette=${hasPalette} sphere=${spherePanels} center=${hasCenter} details=${hasDetails} globe=${hasGlobe} modes=${hasModes} chart=${hasChart}`
+      `SUCCESS=${ok} sidebar=${sidebarCount} cards=${cardCount} badge=${hasBadge} preview=${hasPreviewLine} active=${hasActive} panel=${hasPanel} term=${hasTerminal} palette=${hasPalette} sphere=${spherePanels} center=${hasCenter} details=${hasDetails} canvas=${hasCanvas} modes=${hasModes} chart=${hasChart}`
     )
   } catch (e) {
     finish(3, `EXEC_FAILED ${e && e.message}`)

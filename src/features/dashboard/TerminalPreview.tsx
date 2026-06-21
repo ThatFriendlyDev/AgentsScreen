@@ -11,17 +11,21 @@ import { activity } from '../../state/sessionActivity'
 function TerminalPreviewImpl({
   sessionId,
   started,
-  rows = 12
+  rows = 12,
+  always = false
 }: {
   sessionId: string
   started: boolean
   rows?: number
+  /** Skip the IntersectionObserver gate (e.g. inside a CSS-3D layer). */
+  always?: boolean
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState(false)
+  const [visible, setVisible] = useState(always)
   const [, bump] = useReducer((c: number) => c + 1, 0)
 
   useEffect(() => {
+    if (always) return
     const el = ref.current
     if (!el) return
     const io = new IntersectionObserver(
@@ -30,7 +34,7 @@ function TerminalPreviewImpl({
     )
     io.observe(el)
     return () => io.disconnect()
-  }, [])
+  }, [always])
 
   // Subscribe to (throttled) output only while visible. The visible->true state
   // change already triggers a render that reads current output, so no extra bump.
