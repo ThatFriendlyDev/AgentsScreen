@@ -90,7 +90,9 @@ class SessionActivity {
     const m = this.ensure(id)
     m.lastOutputAt = Date.now()
     m.bytes += data.length
-    if (id !== this.focusedId) m.unread += 1
+    // Only accrue an unread badge against an actually-focused session, so a
+    // "deselect" (focusedId = null) doesn't mark every session unread.
+    if (this.focusedId !== null && id !== this.focusedId) m.unread += 1
     this.appendOutput(m, data)
     this.notify(id)
   }

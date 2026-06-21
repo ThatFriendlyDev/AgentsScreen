@@ -35,7 +35,14 @@ export function SphereView(): React.JSX.Element {
           camera={{ position: [0, 0, 7], fov: 50 }}
           dpr={[1, 2]}
           gl={{ antialias: true, alpha: false }}
-          onPointerMissed={() => deselect()}
+          onPointerMissed={(e) => {
+            // R3F's native click listener runs before React delegation, so a
+            // panel click would otherwise fire this too. Ignore clicks that
+            // landed on a panel; only true empty-space clicks deselect.
+            const t = e.target as HTMLElement | null
+            if (t?.closest?.('[data-session-id]')) return
+            deselect()
+          }}
         >
           <color attach="background" args={['#070a12']} />
           <fog attach="fog" args={['#070a12', 9, 19]} />

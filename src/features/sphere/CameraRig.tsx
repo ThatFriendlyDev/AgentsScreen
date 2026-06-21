@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber'
 /**
  * On selection, briefly eases the orbit camera to face the selected node (so it
  * comes to front-center), then hands control back and re-enables auto-rotate.
+ * Aborts the ease if the user grabs the controls or deselects mid-flight.
  */
 export function CameraRig({
   controlsRef,
@@ -20,7 +21,14 @@ export function CameraRig({
 
   useEffect(() => {
     const c = controlsRef.current
-    if (!targetPos || !c) return
+    if (!c) return
+    if (!targetPos) {
+      // Deselect (or a mid-gesture null): cancel any in-flight ease.
+      target.current = null
+      until.current = 0
+      c.autoRotate = true
+      return
+    }
     const [x, y, z] = targetPos
     target.current = {
       az: Math.atan2(x, z),
@@ -28,6 +36,21 @@ export function CameraRig({
     }
     until.current = performance.now() + 900
     c.autoRotate = false
+
+    // If the user grabs the controls, abort the ease; restore auto-rotate when
+    // they let go (so auto-rotate can never get stuck off).
+    const onStart = () => {
+      target.current = null
+    }
+    const onEnd = () => {
+      c.autoRotate = true
+    }
+    c.addEventListener('start', onStart)
+    c.addEventListener('end', onEnd)
+    return () => {
+      c.removeEventListener('start', onStart)
+      c.removeEventListener('end', onEnd)
+    }
   }, [targetPos, radius, controlsRef])
 
   useFrame(() => {

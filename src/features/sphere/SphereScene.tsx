@@ -1,6 +1,7 @@
-import { useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { useFrame } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import type { Mesh } from 'three'
+import { Vector3, type Mesh } from 'three'
 import { useStore } from '../../state/store'
 import { SessionNode } from './SessionNode'
 import { CameraRig } from './CameraRig'
@@ -15,12 +16,45 @@ export function SphereScene({ subMode }: { subMode: SphereMode }): React.JSX.Ele
   const coreRef = useRef<Mesh>(null)
   const controlsRef = useRef<any>(null)
 
-  const slots = slotsFor(subMode, sessions.length)
+  // Positions depend only on sub-mode + count, so memoizing keeps array identity
+  // stable across focus/status re-renders (and so node quaternions stay memoized).
+  const positions = useMemo(
+    () => slotsFor(subMode, sessions.length).map((slot) => positionFor(slot, RADIUS)),
+    [subMode, sessions.length]
+  )
   const nodes = sessions.map((s, i) => ({
     session: s,
-    position: positionFor(slots[i] ?? { lon: 0, lat: 0 }, RADIUS)
+    position: positions[i] ?? ([0, 0, 0] as [number, number, number])
   }))
   const selectedPos = nodes.find((n) => n.session.id === focusedId)?.position ?? null
+
+  // Render live previews only for camera-facing panels (recomputed ~2.5×/s) so
+  // back/occluded panels don't run previews — keeps it smooth with many sessions.
+  const [liveIds, setLiveIds] = useState<Set<string>>(() => new Set())
+  const accum = useRef(0)
+  const dir = useRef(new Vector3())
+  useFrame((state, delta) => {
+    accum.current += delta
+    if (accum.current < 0.4) return
+    accum.current = 0
+    state.camera.getWorldDirection(dir.current)
+    const next = new Set<string>()
+    for (const n of nodes) {
+      const [px, py, pz] = n.position
+      const len = Math.hypot(px, py, pz) || 1
+      const facing =
+        -((px / len) * dir.current.x + (py / len) * dir.current.y + (pz / len) * dir.current.z)
+      if (facing > -0.1) next.add(n.session.id)
+    }
+    setLiveIds((prev) => {
+      if (prev.size === next.size) {
+        let same = true
+        for (const id of next) if (!prev.has(id)) { same = false; break }
+        if (same) return prev
+      }
+      return next
+    })
+  })
 
   const ringMode = subMode === 'ring'
 
@@ -51,6 +85,7 @@ export function SphereScene({ subMode }: { subMode: SphereMode }): React.JSX.Ele
           session={n.session}
           position={n.position}
           selected={n.session.id === focusedId}
+          live={liveIds.has(n.session.id) || n.session.id === focusedId}
         />
       ))}
 

@@ -9,11 +9,14 @@ import { SpherePanel } from './SpherePanel'
 export function SessionNode({
   session,
   position,
-  selected
+  selected,
+  live
 }: {
   session: SessionMeta
   position: [number, number, number]
   selected: boolean
+  /** Whether this panel faces the camera (drives live preview rendering). */
+  live: boolean
 }): React.JSX.Element {
   const selectSession = useStore((s) => s.selectSession)
   const focusSessionLarge = useStore((s) => s.focusSessionLarge)
@@ -38,8 +41,8 @@ export function SessionNode({
         zIndexRange={selected ? [200, 120] : [100, 0]}
         style={{ pointerEvents: 'auto' }}
       >
-        {/* stopPropagation so panel clicks select (and don't hit the canvas =
-            deselect). */}
+        {/* onPointerDown stopPropagation keeps a panel press from starting an
+            orbit drag; deselect is suppressed in SphereView's onPointerMissed. */}
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
@@ -51,7 +54,7 @@ export function SessionNode({
             focusSessionLarge(session.id)
           }}
         >
-          <SpherePanel session={session} center={selected} />
+          <SpherePanel session={session} center={selected} live={live} />
         </div>
       </Html>
     </group>

@@ -424,9 +424,10 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   deselect() {
+    // UI-only: clear focus highlight + multi-selection. Not persisted (a cleared
+    // focus would otherwise be coerced back to panelIds[0] by writeLayout).
     set({ focusedId: null, selectedIds: new Set() })
     activity.setFocused(null)
-    persistLayout()
   },
 
   focusSession(id) {

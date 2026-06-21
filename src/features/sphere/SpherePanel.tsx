@@ -20,10 +20,13 @@ function badgeFor(session: SessionMeta, state: ActivityState): string {
  */
 export function SpherePanel({
   session,
-  center = false
+  center = false,
+  live = true
 }: {
   session: SessionMeta
   center?: boolean
+  /** Render a live preview (front-facing panels); back panels skip it. */
+  live?: boolean
 }): React.JSX.Element {
   const started = useStore((s) => s.startedIds).has(session.id)
   const { state } = useSessionActivity(session)
@@ -41,7 +44,7 @@ export function SpherePanel({
         <span className={`sp-badge badge-${badge.toLowerCase()}`}>{badge}</span>
       </div>
       <div className="sp-cwd">{shortCwd(session.cwd)}</div>
-      <TerminalPreview sessionId={session.id} started={started} rows={center ? 9 : 6} always />
+      <TerminalPreview sessionId={session.id} started={started} rows={center ? 9 : 6} always={live} />
     </div>
   )
 }
