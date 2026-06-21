@@ -18,11 +18,17 @@ export function SphereScene({ subMode }: { subMode: SphereMode }): React.JSX.Ele
   const coreRef = useRef<Mesh>(null)
   const controlsRef = useRef<any>(null)
 
-  // In the front grid, the focused session takes the dead-center cell.
+  // In the front grid, the focused session takes the dead-center cell. Swap it
+  // with the current center occupant (only those two cards move, not a cascade).
   const ordered = useMemo(() => {
     if (subMode !== 'front' || !focusedId) return sessions
-    const sel = sessions.find((s) => s.id === focusedId)
-    return sel ? [sel, ...sessions.filter((s) => s.id !== focusedId)] : sessions
+    const idx = sessions.findIndex((s) => s.id === focusedId)
+    if (idx <= 0) return sessions
+    const copy = sessions.slice()
+    const tmp = copy[0]
+    copy[0] = copy[idx]
+    copy[idx] = tmp
+    return copy
   }, [sessions, focusedId, subMode])
 
   const positions = useMemo(
@@ -44,15 +50,17 @@ export function SphereScene({ subMode }: { subMode: SphereMode }): React.JSX.Ele
     if (accum.current < 0.4) return
     accum.current = 0
     state.camera.getWorldDirection(dir.current)
-    const next = new Set<string>()
-    for (const n of nodes) {
-      const [px, py, pz] = n.position
-      const len = Math.hypot(px, py, pz) || 1
-      const facing =
-        -((px / len) * dir.current.x + (py / len) * dir.current.y + (pz / len) * dir.current.z)
-      if (facing > -0.1) next.add(n.session.id)
-    }
     setLiveIds((prev) => {
+      const next = new Set<string>()
+      for (const n of nodes) {
+        const [px, py, pz] = n.position
+        const len = Math.hypot(px, py, pz) || 1
+        const facing =
+          -((px / len) * dir.current.x + (py / len) * dir.current.y + (pz / len) * dir.current.z)
+        // Hysteresis so boundary cards don't flicker during camera damping.
+        const wasLive = prev.has(n.session.id)
+        if (facing > -0.05 || (wasLive && facing > -0.2)) next.add(n.session.id)
+      }
       if (prev.size === next.size) {
         let same = true
         for (const id of next) if (!prev.has(id)) { same = false; break }
@@ -94,6 +102,7 @@ export function SphereScene({ subMode }: { subMode: SphereMode }): React.JSX.Ele
           selected={n.session.id === focusedId}
           live={liveIds.has(n.session.id) || n.session.id === focusedId}
           occluder={coreRef}
+          occludeCore={!frontMode}
           distanceFactor={DISTANCE_FACTOR}
         />
       ))}
@@ -114,7 +123,13 @@ export function SphereScene({ subMode }: { subMode: SphereMode }): React.JSX.Ele
         minPolarAngle={ringMode ? Math.PI / 2 - 0.25 : frontMode ? Math.PI / 2 - 0.5 : 0.35}
         maxPolarAngle={ringMode ? Math.PI / 2 + 0.25 : frontMode ? Math.PI / 2 + 0.5 : Math.PI - 0.35}
       />
-      <CameraRig controlsRef={controlsRef} targetPos={selectedPos} radius={RADIUS} />
+      <CameraRig
+        controlsRef={controlsRef}
+        targetPos={selectedPos}
+        radius={RADIUS}
+        restAutoRotate={!frontMode}
+        focusKey={focusedId ?? ''}
+      />
     </>
   )
 }

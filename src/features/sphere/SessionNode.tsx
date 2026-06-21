@@ -21,6 +21,7 @@ export function SessionNode({
   selected,
   live,
   occluder,
+  occludeCore,
   distanceFactor
 }: {
   session: SessionMeta
@@ -28,6 +29,8 @@ export function SessionNode({
   selected: boolean
   live: boolean
   occluder: React.RefObject<Mesh | null>
+  /** Occlude against the globe core (full/ring modes); off for the front grid. */
+  occludeCore: boolean
   distanceFactor: number
 }): React.JSX.Element {
   const groupRef = useRef<Group>(null)
@@ -37,9 +40,11 @@ export function SessionNode({
     [position]
   )
   const targetQuat = useMemo(() => {
-    const q = new Quaternion()
-    q.setFromUnitVectors(FORWARD, target.clone().normalize() || FORWARD)
-    return q
+    const dir = target.clone()
+    const len = dir.length()
+    if (len > 1e-6) dir.divideScalar(len)
+    else dir.set(0, 0, 1) // degenerate position → face camera (no NaN)
+    return new Quaternion().setFromUnitVectors(FORWARD, dir)
   }, [target])
 
   // Place at the target before first paint (no one-frame flash at the origin).
@@ -53,19 +58,24 @@ export function SessionNode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Ease toward the (possibly changed) slot each frame.
+  // Ease toward the (possibly changed) slot each frame; skip work once settled.
   useFrame(() => {
     const g = groupRef.current
     if (!g) return
-    g.position.lerp(target, 0.16)
-    g.quaternion.slerp(targetQuat, 0.16)
+    if (g.position.distanceToSquared(target) > 1e-6 || g.quaternion.angleTo(targetQuat) > 1e-4) {
+      g.position.lerp(target, 0.16)
+      g.quaternion.slerp(targetQuat, 0.16)
+    } else if (!g.position.equals(target)) {
+      g.position.copy(target)
+      g.quaternion.copy(targetQuat)
+    }
   })
 
   return (
     <group ref={groupRef}>
       <Html
         transform
-        occlude={[occluder as unknown as React.RefObject<Object3D>]}
+        occlude={occludeCore ? [occluder as unknown as React.RefObject<Object3D>] : undefined}
         distanceFactor={distanceFactor}
         zIndexRange={selected ? [400, 200] : [120, 0]}
         style={{ pointerEvents: 'auto' }}

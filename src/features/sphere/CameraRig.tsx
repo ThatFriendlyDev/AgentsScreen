@@ -1,20 +1,29 @@
 import { useEffect, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 
+const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v))
+
 /**
  * On selection, briefly eases the orbit camera to face the selected node (so it
- * comes to front-center), then hands control back and re-enables auto-rotate.
- * Aborts the ease if the user grabs the controls or deselects mid-flight.
+ * comes to front-center), then hands control back and restores the mode's
+ * resting auto-rotate state. Aborts the ease if the user grabs the controls or
+ * deselects mid-flight.
  */
 export function CameraRig({
   controlsRef,
   targetPos,
-  radius
+  radius,
+  restAutoRotate,
+  focusKey
 }: {
   // OrbitControls instance ref (three-stdlib type is awkward to import).
   controlsRef: React.RefObject<any>
   targetPos: [number, number, number] | null
   radius: number
+  /** Auto-rotate state to return to when no ease is in flight (off in front mode). */
+  restAutoRotate: boolean
+  /** Changes whenever the selection changes, so each selection re-arms the ease. */
+  focusKey: string
 }): null {
   const target = useRef<{ az: number; pol: number } | null>(null)
   const until = useRef(0)
@@ -26,24 +35,29 @@ export function CameraRig({
       // Deselect (or a mid-gesture null): cancel any in-flight ease.
       target.current = null
       until.current = 0
-      c.autoRotate = true
+      c.autoRotate = restAutoRotate
       return
     }
     const [x, y, z] = targetPos
-    target.current = {
-      az: Math.atan2(x, z),
-      pol: Math.acos(Math.max(-1, Math.min(1, y / radius)))
-    }
+    // Clamp the eased target to the controls' active limits so the ease can
+    // actually reach it (e.g. near-pole nodes vs the polar clamp).
+    const az = clamp(Math.atan2(x, z), c.minAzimuthAngle ?? -Infinity, c.maxAzimuthAngle ?? Infinity)
+    const pol = clamp(
+      Math.acos(Math.max(-1, Math.min(1, y / radius))),
+      c.minPolarAngle ?? 0,
+      c.maxPolarAngle ?? Math.PI
+    )
+    target.current = { az, pol }
     until.current = performance.now() + 900
     c.autoRotate = false
 
-    // If the user grabs the controls, abort the ease; restore auto-rotate when
-    // they let go (so auto-rotate can never get stuck off).
+    // If the user grabs the controls, abort the ease; restore the mode's resting
+    // auto-rotate when they let go (so it can never get stuck on/off).
     const onStart = () => {
       target.current = null
     }
     const onEnd = () => {
-      c.autoRotate = true
+      c.autoRotate = restAutoRotate
     }
     c.addEventListener('start', onStart)
     c.addEventListener('end', onEnd)
@@ -51,7 +65,9 @@ export function CameraRig({
       c.removeEventListener('start', onStart)
       c.removeEventListener('end', onEnd)
     }
-  }, [targetPos, radius, controlsRef])
+    // focusKey re-arms the ease even when targetPos is referentially stable
+    // (front mode always targets the same center cell).
+  }, [focusKey, targetPos, radius, restAutoRotate, controlsRef])
 
   useFrame(() => {
     const c = controlsRef.current
@@ -67,7 +83,7 @@ export function CameraRig({
       c.update()
     } else if (t) {
       target.current = null
-      c.autoRotate = true
+      c.autoRotate = restAutoRotate
     }
   })
 

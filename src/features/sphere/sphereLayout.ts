@@ -53,8 +53,11 @@ export function slotsFor(mode: SphereMode, count: number): Slot[] {
   if (count <= FRONT_SLOTS.length) return FRONT_SLOTS.slice(0, count)
   const out = FRONT_SLOTS.slice()
   const extra = count - FRONT_SLOTS.length
+  // Keep overflow on the FRONT hemisphere (alternating high/low bands) rather
+  // than wrapping a full ring to the back (which would render mirrored cards).
   for (let i = 0; i < extra; i++) {
-    out.push({ lon: (i / extra) * 2 * Math.PI - Math.PI, lat: 0 })
+    const t = extra === 1 ? 0.5 : i / (extra - 1)
+    out.push({ lon: (-85 + 170 * t) * DEG, lat: (i % 2 === 0 ? 50 : -50) * DEG })
   }
   return out
 }
