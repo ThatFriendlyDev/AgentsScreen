@@ -1,10 +1,24 @@
 import { useMemo, useRef } from 'react'
 import { OrbitControls, Line } from '@react-three/drei'
-import { AdditiveBlending, CanvasTexture, type Texture } from 'three'
+import {
+  AdditiveBlending,
+  CanvasTexture,
+  DoubleSide,
+  PlaneGeometry,
+  type BufferGeometry,
+  type Texture
+} from 'three'
 import { useStore } from '../../state/store'
 import { SessionNode } from './SessionNode'
 import { CameraRig } from './CameraRig'
-import { wallLayout, type Vec3 } from './sphereLayout'
+import {
+  wallLayout,
+  wallGrid,
+  WALL_RADIUS,
+  WALL_ROW_H,
+  WALL_T2,
+  type Vec3
+} from './sphereLayout'
 
 const DISTANCE_FACTOR = 5
 
@@ -22,26 +36,28 @@ function makeGlow(): Texture {
   return new CanvasTexture(c)
 }
 
-/** A faint horizontal arc curve behind the wall (cockpit grid line). */
-function arc(y: number, r: number, behindZ: number, half: number, segs = 56): Vec3[] {
-  const pts: Vec3[] = []
-  for (let i = 0; i <= segs; i++) {
-    const t = -half + 2 * half * (i / segs)
-    pts.push([r * Math.sin(t), y, r * Math.cos(t) - (r + behindZ)])
-  }
-  return pts
-}
-
 /** In-canvas content: the curved command-center wall + backdrop + controls. */
 export function SphereScene(): React.JSX.Element {
   const sessions = useStore((s) => s.sessions)
   const focusedId = useStore((s) => s.focusedId)
   const controlsRef = useRef<any>(null)
   const glow = useMemo(makeGlow, [])
-  const arcs = useMemo(
-    () => [arc(0, 9, 4, 0.98), arc(2.8, 9.4, 4.4, 0.92), arc(-2.8, 9.4, 4.4, 0.92)],
-    []
-  )
+  const grid = useMemo(wallGrid, [])
+  // Translucent concave glass surface the panels are mounted on.
+  const surface = useMemo<BufferGeometry>(() => {
+    const geo = new PlaneGeometry(1, 1, 30, 16)
+    const pos = geo.attributes.position
+    const tMax = WALL_T2 + 0.18
+    const yMax = WALL_ROW_H * 1.78
+    for (let i = 0; i < pos.count; i++) {
+      const t = pos.getX(i) * 2 * tMax
+      const y = pos.getY(i) * 2 * yMax
+      pos.setXYZ(i, WALL_RADIUS * Math.sin(t), y, WALL_RADIUS * (1 - Math.cos(t)) - 0.55)
+    }
+    pos.needsUpdate = true
+    geo.computeVertexNormals()
+    return geo
+  }, [])
 
   // The focused session takes the center cell (swap with the current center
   // occupant — only those two cards move, not a cascade).
@@ -68,9 +84,19 @@ export function SphereScene(): React.JSX.Element {
       <ambientLight intensity={0.78} />
       <pointLight position={[0, 1, 9]} intensity={38} color="#a9c6ff" />
 
-      {/* Faint curved grid behind the wall. */}
-      {arcs.map((pts, i) => (
-        <Line key={i} points={pts} color="#3a6fd0" transparent opacity={0.2} lineWidth={1.2} />
+      {/* Translucent concave glass surface the panels are mounted on. */}
+      <mesh geometry={surface}>
+        <meshBasicMaterial
+          color="#0c1730"
+          transparent
+          opacity={0.34}
+          side={DoubleSide}
+          depthWrite={false}
+        />
+      </mesh>
+      {/* Curved grid ON the wall surface (the panels sit on this). */}
+      {grid.map((pts, i) => (
+        <Line key={i} points={pts} color="#3f74d6" transparent opacity={0.3} lineWidth={1.1} />
       ))}
       {/* Depth glow behind the selected center panel. */}
       <sprite position={[0, 0, -1.6]} scale={[10, 10, 1]}>
