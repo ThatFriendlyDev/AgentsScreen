@@ -65,24 +65,24 @@
   inset: 0;
 }
 .sphere-panel {
-  width: 230px;
-  background: rgba(11, 14, 24, 0.92);
+  width: 188px;
+  background: rgba(11, 14, 24, 0.94);
   border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border-strong));
-  border-radius: 12px;
+  border-radius: 11px;
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent),
-    0 10px 32px rgba(0, 0, 0, 0.6),
-    0 0 26px -8px var(--accent);
+    0 8px 26px rgba(0, 0, 0, 0.6),
+    0 0 22px -8px var(--accent);
   overflow: hidden;
   cursor: pointer;
 }
 .sphere-panel.center {
-  width: 330px;
+  width: 248px;
   border-color: var(--accent);
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent),
-    0 18px 50px rgba(0, 0, 0, 0.6),
-    0 0 60px -10px var(--accent);
+    0 16px 44px rgba(0, 0, 0, 0.6),
+    0 0 54px -12px var(--accent);
 }
 .sp-head {
   display: flex;

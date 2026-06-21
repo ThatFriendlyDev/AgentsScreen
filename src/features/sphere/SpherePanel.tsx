@@ -44,7 +44,7 @@ export function SpherePanel({
         <span className={`sp-badge badge-${badge.toLowerCase()}`}>{badge}</span>
       </div>
       <div className="sp-cwd">{shortCwd(session.cwd)}</div>
-      <TerminalPreview sessionId={session.id} started={started} rows={center ? 9 : 6} always={live} />
+      <TerminalPreview sessionId={session.id} started={started} rows={center ? 7 : 5} always={live} />
     </div>
   )
 }

@@ -7,8 +7,8 @@ import { PlusIcon } from '../../components/Icons'
 import type { SphereMode } from './sphereLayout'
 
 const SUB_MODES: [SphereMode, string][] = [
-  ['full', 'Full Sphere'],
   ['front', 'Front Hemisphere'],
+  ['full', 'Full Sphere'],
   ['ring', 'Orbit Ring']
 ]
 
@@ -23,7 +23,7 @@ export function SphereView(): React.JSX.Element {
   const focusedId = useStore((s) => s.focusedId)
   const deselect = useStore((s) => s.deselect)
   const openNewSession = useStore((s) => s.openNewSession)
-  const [subMode, setSubMode] = useState<SphereMode>('full')
+  const [subMode, setSubMode] = useState<SphereMode>('front')
 
   const selected = sessions.find((s) => s.id === focusedId) ?? null
 

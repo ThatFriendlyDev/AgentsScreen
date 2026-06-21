@@ -75,7 +75,11 @@ async function run(wc) {
     const hasModes = await wc.executeJavaScript('!!document.querySelector(".sphere-modes")')
     const detailsName = await wc.executeJavaScript('(document.querySelector(".details-name")||{}).textContent || ""')
     const hasChart = await wc.executeJavaScript('!!document.querySelector(".activity-chart .chart-bar")')
-    log('sphere: panels', spherePanels, 'center', hasCenter, 'details', hasDetails, 'canvas', hasCanvas, 'modes', hasModes, 'detailsName', JSON.stringify(detailsName), 'chart', hasChart)
+    // Panels must be reasonably sized (the broken version rendered ~600px+ cards).
+    const centerW = await wc.executeJavaScript(
+      'Math.round(((document.querySelector(".sphere-panel.center")||{}).getBoundingClientRect?.()||{width:0}).width)'
+    )
+    log('sphere: panels', spherePanels, 'center', hasCenter, 'details', hasDetails, 'canvas', hasCanvas, 'modes', hasModes, 'detailsName', JSON.stringify(detailsName), 'chart', hasChart, 'centerW', centerW)
 
     await wc.executeJavaScript(
       `Promise.all(${JSON.stringify(ids)}.map(id => window.agentAPI.removeSession(id)))`,
@@ -97,7 +101,9 @@ async function run(wc) {
       hasDetails &&
       hasCanvas &&
       hasModes &&
-      detailsName.length > 0
+      detailsName.length > 0 &&
+      centerW > 120 &&
+      centerW < 420
     finish(
       ok ? 0 : 2,
       `SUCCESS=${ok} sidebar=${sidebarCount} cards=${cardCount} badge=${hasBadge} preview=${hasPreviewLine} active=${hasActive} panel=${hasPanel} term=${hasTerminal} palette=${hasPalette} sphere=${spherePanels} center=${hasCenter} details=${hasDetails} canvas=${hasCanvas} modes=${hasModes} chart=${hasChart}`

@@ -1,44 +1,34 @@
-import { useMemo } from 'react'
 import { Html } from '@react-three/drei'
-import { Quaternion, Vector3 } from 'three'
+import type { Mesh, Object3D } from 'three'
 import { useStore } from '../../state/store'
 import type { SessionMeta } from '../../types/session'
 import { SpherePanel } from './SpherePanel'
 
-/** A session as a readable DOM panel placed in 3D on the sphere surface. */
+/**
+ * A session as a readable, camera-facing DOM card anchored at its 3D point on
+ * the sphere. Billboarded (no `transform`) so text is always upright and never
+ * mirrored; the globe core occludes panels on the far side.
+ */
 export function SessionNode({
   session,
   position,
   selected,
-  live
+  live,
+  occluder
 }: {
   session: SessionMeta
   position: [number, number, number]
   selected: boolean
   /** Whether this panel faces the camera (drives live preview rendering). */
   live: boolean
+  occluder: React.RefObject<Mesh | null>
 }): React.JSX.Element {
-  const selectSession = useStore((s) => s.selectSession)
-  const focusSessionLarge = useStore((s) => s.focusSessionLarge)
-
-  // Orient the panel tangent to the sphere (facing outward from the center).
-  const quaternion = useMemo(() => {
-    const q = new Quaternion()
-    q.setFromUnitVectors(
-      new Vector3(0, 0, 1),
-      new Vector3(position[0], position[1], position[2]).normalize()
-    )
-    return q
-  }, [position])
-
   return (
-    <group position={position} quaternion={quaternion}>
+    <group position={position}>
       <Html
-        transform
         center
-        occlude="blending"
-        distanceFactor={selected ? 6.5 : 8.5}
-        zIndexRange={selected ? [200, 120] : [100, 0]}
+        occlude={[occluder as unknown as React.RefObject<Object3D>]}
+        zIndexRange={selected ? [400, 200] : [120, 0]}
         style={{ pointerEvents: 'auto' }}
       >
         {/* onPointerDown stopPropagation keeps a panel press from starting an
@@ -47,11 +37,11 @@ export function SessionNode({
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation()
-            selectSession(session.id)
+            useStore.getState().selectSession(session.id)
           }}
           onDoubleClick={(e) => {
             e.stopPropagation()
-            focusSessionLarge(session.id)
+            useStore.getState().focusSessionLarge(session.id)
           }}
         >
           <SpherePanel session={session} center={selected} live={live} />

@@ -86,6 +86,7 @@ export function SphereScene({ subMode }: { subMode: SphereMode }): React.JSX.Ele
           position={n.position}
           selected={n.session.id === focusedId}
           live={liveIds.has(n.session.id) || n.session.id === focusedId}
+          occluder={coreRef}
         />
       ))}
 
