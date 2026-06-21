@@ -5,7 +5,8 @@ in a single window. A dense **Mission Control dashboard** shows every agent as a
 live card; a **multi-panel workspace** shows multiple real terminals at the same
 time.
 
-Built with **Electron · React · TypeScript · Vite · xterm.js · node-pty · Zustand**.
+Built with **Electron · React · TypeScript · Vite · xterm.js · node-pty · Zustand ·
+React Three Fiber + Three.js** (for the Sphere view).
 
 ![status: running / stopped / exited / error](https://img.shields.io/badge/sessions-running%20%C2%B7%20stopped%20%C2%B7%20exited%20%C2%B7%20error-7aa2f7)
 
@@ -132,13 +133,14 @@ Switch views from the toolbar (or the **Layout** menu / shortcuts):
 - **Focus** — one large interactive terminal plus a rail of readable previews of
   the other sessions; click a preview to switch.
 - **Split** — up to four terminals as equal side-by-side columns.
-- **Sphere** — readable live terminal cards wrapped around a glowing wireframe
-  globe (CSS 3D, no WebGL). The selected session is the large center card; the
-  others orbit it with depth. **Drag** to rotate, **scroll** to zoom, **click** a
-  card to select, **double-click** to focus; sub-modes **Front Hemisphere / Full
-  Sphere / Orbit Ring**. A right-hand **Session Details** panel shows the selected
-  session's PID, command, working dir, started/last-activity, status, estimated
-  tokens, an activity sparkline, and a live output log with quick actions.
+- **Sphere** — a real **WebGL** globe (React Three Fiber) with readable live
+  terminal cards orbiting it. **Drag** to rotate, **scroll** to zoom, **click** a
+  card to select (the camera eases it to front and the details panel updates),
+  **double-click** to open its terminal, and **click empty space to deselect**.
+  Sub-modes **Full Sphere / Front Hemisphere / Orbit Ring**. A right-hand
+  **Session Details** panel shows the selected session's PID, command, working
+  dir, started/last-activity, status, estimated tokens, an activity sparkline,
+  and a live output log with quick actions.
 - **Logs** — a chronological feed of lifecycle events (created / started /
   stopped / exited / error) across all sessions; click a row to focus it.
 
@@ -199,7 +201,8 @@ src/
     sessions/  Sidebar, New Session + Settings modals, ColorPicker
     dashboard/ Mission Control: DashboardView, SessionCard, TerminalPreview, ActivityBadge
     workspace/ Grid/Focus/Split workspaces, SessionPanel, TerminalMount
-    sphere/    Sphere view: SphereView, SpherePanel, SessionDetails, ActivityChart
+    sphere/    WebGL Sphere (R3F): SphereView, SphereScene, SessionNode, CameraRig,
+               SpherePanel, SessionDetails, ActivityChart
     logs/      Activity log view
   styles/      Dark / neon theme
 docs/          Design spec
@@ -282,6 +285,9 @@ TUI); open the session in Grid/Focus for the exact interactive terminal.
   interactive terminal. This keeps previews cheap with many sessions.
 - **Split mode** shows up to 4 equal columns (no draggable dividers yet); use
   Grid for many panels.
+- The **Sphere** view needs a working WebGL context (GPU); panels are readable DOM
+  (drei `Html`) over the WebGL globe. Three.js makes the renderer bundle larger —
+  expected for a desktop app, no runtime impact.
 - "Waiting for input" is a heuristic from output inactivity, not a true read on
   the agent's prompt state.
 - `Ctrl+W` closes the focused **panel** (the agent keeps running); deleting a
