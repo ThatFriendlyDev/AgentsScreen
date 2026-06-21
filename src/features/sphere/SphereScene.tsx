@@ -52,7 +52,7 @@ export function SphereScene(): React.JSX.Element {
     for (let i = 0; i < pos.count; i++) {
       const t = pos.getX(i) * 2 * tMax
       const y = pos.getY(i) * 2 * yMax
-      pos.setXYZ(i, WALL_RADIUS * Math.sin(t), y, WALL_RADIUS * (1 - Math.cos(t)) - 0.55)
+      pos.setXYZ(i, WALL_RADIUS * Math.sin(t), y, WALL_RADIUS * (Math.cos(t) - 1) - 0.55)
     }
     pos.needsUpdate = true
     geo.computeVertexNormals()

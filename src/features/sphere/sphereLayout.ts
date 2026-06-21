@@ -27,13 +27,13 @@ export const WALL_ROW_H = ROW_H
 export const WALL_T1 = T1 * DEG
 export const WALL_T2 = T2 * DEG
 
-/** Place a panel at column angle θ (deg) and row on the concave cylinder. */
+/** Place a panel at column angle θ (deg) and row on the curved wall. */
 function place(thetaDeg: number, row: number, scale: number): WallNode {
   const t = thetaDeg * DEG
   return {
-    // concave: sides wrap toward the camera (z grows with |θ|)
-    position: [R_CYL * Math.sin(t), row * ROW_H, R_CYL * (1 - Math.cos(t))],
-    rotationY: -t, // tangent to the concave surface ⇒ faces the camera/center
+    // convex from the viewer: center nearest, sides curve away (z decreases)
+    position: [R_CYL * Math.sin(t), row * ROW_H, R_CYL * (Math.cos(t) - 1)],
+    rotationY: -t * 0.6, // gentle inward tilt so side panels still face the camera
     scale
   }
 }
@@ -89,7 +89,7 @@ export function wallGrid(): Vec3[][] {
   const at = (t: number, y: number): Vec3 => [
     R_CYL * Math.sin(t),
     y,
-    R_CYL * (1 - Math.cos(t)) - back
+    R_CYL * (Math.cos(t) - 1) - back
   ]
   const lines: Vec3[][] = []
   // vertical column lines
