@@ -13,20 +13,28 @@ export interface Slot {
 
 const DEG = Math.PI / 180
 
-// Curated front-hemisphere slots (center is reserved for the selected panel).
+// Curved video-wall grid on the front hemisphere. Index 0 is the dead-center
+// cell (reserved for the focused agent); the rest wrap around it in a 3x3, with
+// an outer ring for >9 sessions. lon/lat stay moderate so panels tilt with the
+// sphere yet remain readable (no back-facing / mirrored cards).
 const FRONT_SLOTS: Slot[] = [
-  { lon: 0, lat: 40 },
-  { lon: -32, lat: 52 },
-  { lon: 32, lat: 52 },
-  { lon: -48, lat: 28 },
-  { lon: 48, lat: 28 },
-  { lon: -74, lat: 6 },
-  { lon: 74, lat: 6 },
-  { lon: -74, lat: -20 },
-  { lon: 74, lat: -20 },
-  { lon: 0, lat: -42 },
-  { lon: -48, lat: -36 },
-  { lon: 48, lat: -36 }
+  { lon: 0, lat: 0 }, // center (focused)
+  { lon: 0, lat: 40 }, // top center
+  { lon: -45, lat: 37 }, // top left
+  { lon: 45, lat: 37 }, // top right
+  { lon: -52, lat: 0 }, // mid left
+  { lon: 52, lat: 0 }, // mid right
+  { lon: 0, lat: -40 }, // bottom center
+  { lon: -45, lat: -37 }, // bottom left
+  { lon: 45, lat: -37 }, // bottom right
+  { lon: -82, lat: 22 }, // outer ring →
+  { lon: 82, lat: 22 },
+  { lon: -82, lat: -22 },
+  { lon: 82, lat: -22 },
+  { lon: 0, lat: 66 },
+  { lon: 0, lat: -66 },
+  { lon: -88, lat: 0 },
+  { lon: 88, lat: 0 }
 ].map((s) => ({ lon: s.lon * DEG, lat: s.lat * DEG }))
 
 export function slotsFor(mode: SphereMode, count: number): Slot[] {
