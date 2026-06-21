@@ -7,6 +7,7 @@ import { useSessionActivity } from '../dashboard/useSessionActivity'
 import { shortCwd } from '../dashboard/format'
 import { RenameInput } from '../../components/RenameInput'
 import { ContextMenu } from '../../components/ContextMenu'
+import { ResizeHandle } from '../../components/ResizeHandle'
 import {
   PlusIcon,
   PlayIcon,
@@ -52,6 +53,8 @@ export function Sidebar(): React.JSX.Element {
   const sortKey = useStore((s) => s.sortKey)
   const setSortKey = useStore((s) => s.setSortKey)
   const openNewSession = useStore((s) => s.openNewSession)
+  const sidebarWidth = useStore((s) => s.sidebarWidth)
+  const setSidebarWidth = useStore((s) => s.setSidebarWidth)
   useStore((s) => s.nowTick) // re-evaluate waiting filter each second
   const [menu, setMenu] = useState<MenuPos | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
@@ -86,7 +89,7 @@ export function Sidebar(): React.JSX.Element {
   const menuSession = menu ? sessions.find((s) => s.id === menu.id) : null
 
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" style={{ width: sidebarWidth }}>
       <div className="sidebar-header">
         <span className="sidebar-title">Sessions</span>
         <span className="sidebar-count">{sessions.length}</span>
@@ -133,6 +136,8 @@ export function Sidebar(): React.JSX.Element {
       {menu && menuSession && (
         <SessionContextMenu pos={menu} session={menuSession} onClose={closeMenu} />
       )}
+
+      <ResizeHandle side="right" onResize={(x) => setSidebarWidth(x)} />
     </aside>
   )
 }

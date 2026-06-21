@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber'
 import { useStore } from '../../state/store'
 import { SphereScene } from './SphereScene'
 import { SessionDetails } from './SessionDetails'
+import { ResizeHandle } from '../../components/ResizeHandle'
 import { PlusIcon } from '../../components/Icons'
 import type { SphereMode } from './sphereLayout'
 
@@ -23,9 +24,13 @@ export function SphereView(): React.JSX.Element {
   const focusedId = useStore((s) => s.focusedId)
   const deselect = useStore((s) => s.deselect)
   const openNewSession = useStore((s) => s.openNewSession)
+  const detailsWidth = useStore((s) => s.detailsWidth)
+  const setDetailsWidth = useStore((s) => s.setDetailsWidth)
   const [subMode, setSubMode] = useState<SphereMode>('front')
 
   const selected = sessions.find((s) => s.id === focusedId) ?? null
+  // Right panel's left edge: width = window width − pointer x.
+  const onDetailsResize = (clientX: number): void => setDetailsWidth(window.innerWidth - clientX)
 
   return (
     <main className="workspace sphere-view">
@@ -34,7 +39,12 @@ export function SphereView(): React.JSX.Element {
           className="sphere-canvas"
           camera={{ position: [0, 0, 7], fov: 50 }}
           dpr={[1, 2]}
-          gl={{ antialias: true, alpha: false }}
+          gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+          onCreated={({ gl }) => {
+            // Let the GPU context auto-restore instead of going permanently blank
+            // if it is ever lost (e.g. heavy mode switching / GPU reset).
+            gl.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault())
+          }}
           onPointerMissed={(e) => {
             // R3F's native click listener runs before React delegation, so a
             // panel click would otherwise fire this too. Ignore clicks that
@@ -76,9 +86,10 @@ export function SphereView(): React.JSX.Element {
       </div>
 
       {selected ? (
-        <SessionDetails session={selected} />
+        <SessionDetails session={selected} width={detailsWidth} onResize={onDetailsResize} />
       ) : (
-        <aside className="details-panel details-empty">
+        <aside className="details-panel details-empty" style={{ width: detailsWidth }}>
+          <ResizeHandle side="left" onResize={onDetailsResize} />
           <p>No session selected.</p>
           <p className="muted">Click a panel on the sphere to inspect it.</p>
         </aside>

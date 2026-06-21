@@ -34,6 +34,8 @@ interface AppState {
   focusedId: string | null
   maximizedId: string | null
   gridColumns: number
+  sidebarWidth: number
+  detailsWidth: number
   /** Sessions that have a live terminal this run. */
   startedIds: Set<string>
 
@@ -80,6 +82,8 @@ interface AppState {
   closePanel(id: string): void
   toggleMaximize(id: string): void
   setGridColumns(n: number): void
+  setSidebarWidth(n: number): void
+  setDetailsWidth(n: number): void
   next(): void
   prev(): void
   focusSlot(index: number): void
@@ -111,7 +115,14 @@ function writeLayout(): void {
   // keep it as long as the session still exists.
   const focusedId = s.focusedId && ids.has(s.focusedId) ? s.focusedId : (panelIds[0] ?? null)
   void api
-    .setLayout({ mode: s.mode, panelIds, focusedId, gridColumns: s.gridColumns })
+    .setLayout({
+      mode: s.mode,
+      panelIds,
+      focusedId,
+      gridColumns: s.gridColumns,
+      sidebarWidth: s.sidebarWidth,
+      detailsWidth: s.detailsWidth
+    })
     .catch((err) => console.error('persistLayout failed:', err))
 }
 
@@ -192,6 +203,8 @@ export const useStore = create<AppState>()((set, get) => ({
   focusedId: null,
   maximizedId: null,
   gridColumns: 0,
+  sidebarWidth: 272,
+  detailsWidth: 360,
   startedIds: new Set(),
 
   newSessionOpen: false,
@@ -224,6 +237,8 @@ export const useStore = create<AppState>()((set, get) => ({
       panelIds,
       focusedId,
       gridColumns: layout.gridColumns ?? 0,
+      sidebarWidth: layout.sidebarWidth ?? 272,
+      detailsWidth: layout.detailsWidth ?? 360,
       startedIds
     })
     activity.setFocused(focusedId)
@@ -490,6 +505,16 @@ export const useStore = create<AppState>()((set, get) => ({
 
   setGridColumns(n) {
     set({ gridColumns: Math.max(0, Math.min(6, Math.floor(n))) })
+    persistLayout()
+  },
+
+  setSidebarWidth(n) {
+    set({ sidebarWidth: Math.max(200, Math.min(520, Math.round(n))) })
+    persistLayout()
+  },
+
+  setDetailsWidth(n) {
+    set({ detailsWidth: Math.max(300, Math.min(680, Math.round(n))) })
     persistLayout()
   },
 

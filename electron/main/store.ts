@@ -44,7 +44,9 @@ export class Store {
             ? rl.panelIds.filter((x: unknown) => typeof x === 'string')
             : [],
           focusedId: typeof rl.focusedId === 'string' ? rl.focusedId : null,
-          gridColumns: Number.isFinite(rl.gridColumns) ? rl.gridColumns : 0
+          gridColumns: Number.isFinite(rl.gridColumns) ? rl.gridColumns : 0,
+          sidebarWidth: Number.isFinite(rl.sidebarWidth) ? rl.sidebarWidth : DEFAULT_LAYOUT.sidebarWidth,
+          detailsWidth: Number.isFinite(rl.detailsWidth) ? rl.detailsWidth : DEFAULT_LAYOUT.detailsWidth
         }
         return {
           version: 1,

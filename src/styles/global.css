@@ -238,6 +238,38 @@ body {
   background: var(--bg-1);
   border-right: 1px solid var(--border);
   min-height: 0;
+  position: relative;
+}
+
+/* Draggable panel divider (sidebar / details). */
+.resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  z-index: 60;
+  cursor: col-resize;
+  touch-action: none;
+}
+.resize-handle.resize-right {
+  right: -4px;
+}
+.resize-handle.resize-left {
+  left: -4px;
+}
+.resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.12s;
+}
+.resize-handle:hover::after,
+.resize-handle:active::after {
+  background: var(--accent-primary, #5b8cff);
 }
 .sidebar-header {
   display: flex;

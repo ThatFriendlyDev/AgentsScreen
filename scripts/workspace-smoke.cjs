@@ -79,7 +79,10 @@ async function run(wc) {
     const centerW = await wc.executeJavaScript(
       'Math.round(((document.querySelector(".sphere-panel.center")||{}).getBoundingClientRect?.()||{width:0}).width)'
     )
-    log('sphere: panels', spherePanels, 'center', hasCenter, 'details', hasDetails, 'canvas', hasCanvas, 'modes', hasModes, 'detailsName', JSON.stringify(detailsName), 'chart', hasChart, 'centerW', centerW)
+    // Details panel hosts a real interactive terminal (started session selected).
+    const detailsTerm = await wc.executeJavaScript('!!document.querySelector(".details-term .xterm")')
+    const resizeHandles = await wc.executeJavaScript('document.querySelectorAll(".resize-handle").length')
+    log('sphere: panels', spherePanels, 'center', hasCenter, 'details', hasDetails, 'canvas', hasCanvas, 'modes', hasModes, 'detailsName', JSON.stringify(detailsName), 'chart', hasChart, 'centerW', centerW, 'detailsTerm', detailsTerm, 'resizeHandles', resizeHandles)
 
     await wc.executeJavaScript(
       `Promise.all(${JSON.stringify(ids)}.map(id => window.agentAPI.removeSession(id)))`,
@@ -103,10 +106,12 @@ async function run(wc) {
       hasModes &&
       detailsName.length > 0 &&
       centerW > 120 &&
-      centerW < 420
+      centerW < 420 &&
+      detailsTerm &&
+      resizeHandles >= 2
     finish(
       ok ? 0 : 2,
-      `SUCCESS=${ok} sidebar=${sidebarCount} cards=${cardCount} badge=${hasBadge} preview=${hasPreviewLine} active=${hasActive} panel=${hasPanel} term=${hasTerminal} palette=${hasPalette} sphere=${spherePanels} center=${hasCenter} details=${hasDetails} canvas=${hasCanvas} modes=${hasModes} chart=${hasChart}`
+      `SUCCESS=${ok} sidebar=${sidebarCount} cards=${cardCount} badge=${hasBadge} preview=${hasPreviewLine} active=${hasActive} panel=${hasPanel} term=${hasTerminal} palette=${hasPalette} sphere=${spherePanels} center=${hasCenter} details=${hasDetails} canvas=${hasCanvas} modes=${hasModes} chart=${hasChart} detailsTerm=${detailsTerm} resizeHandles=${resizeHandles}`
     )
   } catch (e) {
     finish(3, `EXEC_FAILED ${e && e.message}`)

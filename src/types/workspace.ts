@@ -63,11 +63,16 @@ export interface WorkspaceLayout {
   focusedId: string | null
   /** Preferred grid column count; 0 = auto based on panel count. */
   gridColumns: number
+  /** Resizable panel widths (px). */
+  sidebarWidth: number
+  detailsWidth: number
 }
 
 export const DEFAULT_LAYOUT: WorkspaceLayout = {
   mode: 'dashboard',
   panelIds: [],
   focusedId: null,
-  gridColumns: 0
+  gridColumns: 0,
+  sidebarWidth: 272,
+  detailsWidth: 360
 }
