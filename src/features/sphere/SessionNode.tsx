@@ -18,6 +18,7 @@ const FORWARD = new Vector3(0, 0, 1)
 export function SessionNode({
   session,
   position,
+  normal,
   selected,
   live,
   occluder,
@@ -26,6 +27,8 @@ export function SessionNode({
 }: {
   session: SessionMeta
   position: [number, number, number]
+  /** Outward surface normal at this slot (ellipsoid gradient) for the tilt. */
+  normal: [number, number, number]
   selected: boolean
   live: boolean
   occluder: React.RefObject<Mesh | null>
@@ -40,12 +43,12 @@ export function SessionNode({
     [position]
   )
   const targetQuat = useMemo(() => {
-    const dir = target.clone()
+    const dir = new Vector3(normal[0], normal[1], normal[2])
     const len = dir.length()
     if (len > 1e-6) dir.divideScalar(len)
-    else dir.set(0, 0, 1) // degenerate position → face camera (no NaN)
+    else dir.set(0, 0, 1) // degenerate normal → face camera (no NaN)
     return new Quaternion().setFromUnitVectors(FORWARD, dir)
-  }, [target])
+  }, [normal])
 
   // Place at the target before first paint (no one-frame flash at the origin).
   useLayoutEffect(() => {
