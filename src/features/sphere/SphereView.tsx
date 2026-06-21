@@ -29,7 +29,7 @@ export function SphereView(): React.JSX.Element {
       <div className="sphere-area">
         <Canvas
           className="sphere-canvas"
-          camera={{ position: [0, 0, 7], fov: 50 }}
+          camera={{ position: [0, 0, 15.5], fov: 32 }}
           dpr={[1, 2]}
           gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
           onCreated={({ gl }) => {
@@ -47,7 +47,7 @@ export function SphereView(): React.JSX.Element {
           }}
         >
           <color attach="background" args={['#070a12']} />
-          <fog attach="fog" args={['#070a12', 11, 22]} />
+          <fog attach="fog" args={['#070a12', 16, 30]} />
           {sessions.length > 0 && <SphereScene />}
         </Canvas>
 
@@ -57,6 +57,13 @@ export function SphereView(): React.JSX.Element {
             <button className="btn btn-primary" onClick={openNewSession}>
               <PlusIcon /> <span>New session</span>
             </button>
+          </div>
+        )}
+
+        {sessions.length > 0 && (
+          <div className="sphere-count">
+            {sessions.length} session{sessions.length === 1 ? '' : 's'}
+            {sessions.length > 9 ? ` · showing 9 (drag for more)` : ''}
           </div>
         )}
 

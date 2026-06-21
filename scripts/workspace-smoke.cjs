@@ -104,7 +104,7 @@ async function run(wc) {
       hasCanvas &&
       detailsName.length > 0 &&
       centerW > 120 &&
-      centerW < 420 &&
+      centerW < 620 &&
       detailsTerm &&
       resizeHandles >= 2
     finish(
