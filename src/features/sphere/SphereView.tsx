@@ -1,23 +1,16 @@
-import { useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { useStore } from '../../state/store'
 import { SphereScene } from './SphereScene'
 import { SessionDetails } from './SessionDetails'
 import { ResizeHandle } from '../../components/ResizeHandle'
 import { PlusIcon } from '../../components/Icons'
-import type { SphereMode } from './sphereLayout'
-
-const SUB_MODES: [SphereMode, string][] = [
-  ['front', 'Front Hemisphere'],
-  ['full', 'Full Sphere'],
-  ['ring', 'Orbit Ring']
-]
 
 /**
- * The Sphere view: a real WebGL (React Three Fiber) globe with readable live
- * terminal panels (drei <Html transform>) orbiting it. Drag to rotate, scroll
- * to zoom, click a panel to select (camera eases it to front), double-click to
- * open its terminal, click empty space to deselect.
+ * The Sphere view: a curved 3D "mission-control wall" (React Three Fiber) of
+ * readable live terminal cards. The focused agent is the large center panel;
+ * the others wrap left/right (and into upper/lower rows) on a shallow arc.
+ * Drag to rotate, scroll to zoom, click to select, double-click to focus,
+ * click empty space to deselect.
  */
 export function SphereView(): React.JSX.Element {
   const sessions = useStore((s) => s.sessions)
@@ -26,7 +19,6 @@ export function SphereView(): React.JSX.Element {
   const openNewSession = useStore((s) => s.openNewSession)
   const detailsWidth = useStore((s) => s.detailsWidth)
   const setDetailsWidth = useStore((s) => s.setDetailsWidth)
-  const [subMode, setSubMode] = useState<SphereMode>('front')
 
   const selected = sessions.find((s) => s.id === focusedId) ?? null
   // Right panel's left edge: width = window width − pointer x.
@@ -42,7 +34,7 @@ export function SphereView(): React.JSX.Element {
           gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
           onCreated={({ gl }) => {
             // Let the GPU context auto-restore instead of going permanently blank
-            // if it is ever lost (e.g. heavy mode switching / GPU reset).
+            // if it is ever lost (e.g. heavy view switching / GPU reset).
             gl.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault())
           }}
           onPointerMissed={(e) => {
@@ -55,13 +47,13 @@ export function SphereView(): React.JSX.Element {
           }}
         >
           <color attach="background" args={['#070a12']} />
-          <fog attach="fog" args={['#070a12', 9, 19]} />
-          {sessions.length > 0 && <SphereScene subMode={subMode} />}
+          <fog attach="fog" args={['#070a12', 11, 22]} />
+          {sessions.length > 0 && <SphereScene />}
         </Canvas>
 
         {sessions.length === 0 && (
           <div className="sphere-empty">
-            <p>No sessions yet — create one to populate the sphere.</p>
+            <p>No sessions yet — create one to populate the wall.</p>
             <button className="btn btn-primary" onClick={openNewSession}>
               <PlusIcon /> <span>New session</span>
             </button>
@@ -72,17 +64,6 @@ export function SphereView(): React.JSX.Element {
           Drag to rotate • Scroll to zoom • Click a panel to select • Double-click to focus • Click
           empty space to deselect
         </div>
-        <div className="sphere-modes">
-          {SUB_MODES.map(([m, label]) => (
-            <button
-              key={m}
-              className={`sphere-mode-btn ${subMode === m ? 'active' : ''}`}
-              onClick={() => setSubMode(m)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
       </div>
 
       {selected ? (
@@ -91,7 +72,7 @@ export function SphereView(): React.JSX.Element {
         <aside className="details-panel details-empty" style={{ width: detailsWidth }}>
           <ResizeHandle side="left" onResize={onDetailsResize} />
           <p>No session selected.</p>
-          <p className="muted">Click a panel on the sphere to inspect it.</p>
+          <p className="muted">Click a panel on the wall to inspect it.</p>
         </aside>
       )}
     </main>

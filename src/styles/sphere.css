@@ -75,6 +75,18 @@
     0 0 22px -8px var(--accent);
   overflow: hidden;
   cursor: pointer;
+  transition:
+    transform 0.14s ease,
+    box-shadow 0.14s ease,
+    border-color 0.14s ease;
+}
+.sphere-panel:hover {
+  transform: scale(1.05);
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 12px 34px rgba(0, 0, 0, 0.62),
+    0 0 40px -10px var(--accent);
 }
 .sphere-panel.center {
   width: 248px;

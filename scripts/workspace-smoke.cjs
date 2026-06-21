@@ -72,7 +72,6 @@ async function run(wc) {
     const hasCenter = await wc.executeJavaScript('!!document.querySelector(".sphere-panel.center")')
     const hasDetails = await wc.executeJavaScript('!!document.querySelector(".details-panel")')
     const hasCanvas = await wc.executeJavaScript('!!document.querySelector(".sphere-canvas canvas")')
-    const hasModes = await wc.executeJavaScript('!!document.querySelector(".sphere-modes")')
     const detailsName = await wc.executeJavaScript('(document.querySelector(".details-name")||{}).textContent || ""')
     const hasChart = await wc.executeJavaScript('!!document.querySelector(".activity-chart .chart-bar")')
     // Panels must be reasonably sized (the broken version rendered ~600px+ cards).
@@ -82,7 +81,7 @@ async function run(wc) {
     // Details panel hosts a real interactive terminal (started session selected).
     const detailsTerm = await wc.executeJavaScript('!!document.querySelector(".details-term .xterm")')
     const resizeHandles = await wc.executeJavaScript('document.querySelectorAll(".resize-handle").length')
-    log('sphere: panels', spherePanels, 'center', hasCenter, 'details', hasDetails, 'canvas', hasCanvas, 'modes', hasModes, 'detailsName', JSON.stringify(detailsName), 'chart', hasChart, 'centerW', centerW, 'detailsTerm', detailsTerm, 'resizeHandles', resizeHandles)
+    log('sphere: panels', spherePanels, 'center', hasCenter, 'details', hasDetails, 'canvas', hasCanvas, 'detailsName', JSON.stringify(detailsName), 'chart', hasChart, 'centerW', centerW, 'detailsTerm', detailsTerm, 'resizeHandles', resizeHandles)
 
     await wc.executeJavaScript(
       `Promise.all(${JSON.stringify(ids)}.map(id => window.agentAPI.removeSession(id)))`,
@@ -103,7 +102,6 @@ async function run(wc) {
       hasCenter &&
       hasDetails &&
       hasCanvas &&
-      hasModes &&
       detailsName.length > 0 &&
       centerW > 120 &&
       centerW < 420 &&
@@ -111,7 +109,7 @@ async function run(wc) {
       resizeHandles >= 2
     finish(
       ok ? 0 : 2,
-      `SUCCESS=${ok} sidebar=${sidebarCount} cards=${cardCount} badge=${hasBadge} preview=${hasPreviewLine} active=${hasActive} panel=${hasPanel} term=${hasTerminal} palette=${hasPalette} sphere=${spherePanels} center=${hasCenter} details=${hasDetails} canvas=${hasCanvas} modes=${hasModes} chart=${hasChart} detailsTerm=${detailsTerm} resizeHandles=${resizeHandles}`
+      `SUCCESS=${ok} sidebar=${sidebarCount} cards=${cardCount} badge=${hasBadge} preview=${hasPreviewLine} active=${hasActive} panel=${hasPanel} term=${hasTerminal} palette=${hasPalette} sphere=${spherePanels} center=${hasCenter} details=${hasDetails} canvas=${hasCanvas} chart=${hasChart} detailsTerm=${detailsTerm} resizeHandles=${resizeHandles}`
     )
   } catch (e) {
     finish(3, `EXEC_FAILED ${e && e.message}`)

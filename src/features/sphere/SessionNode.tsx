@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { Quaternion, Vector3, type Group, type Mesh, type Object3D } from 'three'
+import { Quaternion, Vector3, type Group } from 'three'
 import { useStore } from '../../state/store'
 import type { SessionMeta } from '../../types/session'
 import { SpherePanel } from './SpherePanel'
@@ -9,31 +9,23 @@ import { SpherePanel } from './SpherePanel'
 const FORWARD = new Vector3(0, 0, 1)
 
 /**
- * A session as a readable terminal card tilted onto the sphere surface (drei
- * <Html transform>), wrapping the front like a curved video wall. The card is
- * oriented tangent to the sphere; the front hemisphere keeps tilts moderate so
- * text stays upright and readable. Its position/orientation animate so a newly
- * selected card slides to the center cell.
+ * A session as a readable terminal card on the curved wall (drei <Html
+ * transform>). Positioned on a cylinder arc and tilted gently toward the camera
+ * so it stays readable; position/orientation animate so a newly selected card
+ * slides to the center cell.
  */
 export function SessionNode({
   session,
   position,
   normal,
   selected,
-  live,
-  occluder,
-  occludeCore,
   distanceFactor
 }: {
   session: SessionMeta
   position: [number, number, number]
-  /** Outward surface normal at this slot (ellipsoid gradient) for the tilt. */
+  /** Outward surface normal at this slot (gentle tilt toward the camera). */
   normal: [number, number, number]
   selected: boolean
-  live: boolean
-  occluder: React.RefObject<Mesh | null>
-  /** Occlude against the globe core (full/ring modes); off for the front grid. */
-  occludeCore: boolean
   distanceFactor: number
 }): React.JSX.Element {
   const groupRef = useRef<Group>(null)
@@ -78,7 +70,6 @@ export function SessionNode({
     <group ref={groupRef}>
       <Html
         transform
-        occlude={occludeCore ? [occluder as unknown as React.RefObject<Object3D>] : undefined}
         distanceFactor={distanceFactor}
         zIndexRange={selected ? [400, 200] : [120, 0]}
         style={{ pointerEvents: 'auto' }}
@@ -96,7 +87,7 @@ export function SessionNode({
             useStore.getState().focusSessionLarge(session.id)
           }}
         >
-          <SpherePanel session={session} center={selected} live={live} />
+          <SpherePanel session={session} center={selected} />
         </div>
       </Html>
     </group>

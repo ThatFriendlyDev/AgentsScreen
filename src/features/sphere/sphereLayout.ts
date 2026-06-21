@@ -1,73 +1,74 @@
 /**
- * Sphere layout math. Panels are placed on a unit sphere (lon/lat) and projected
- * to 2D with a manual rotation, so we can animate many cards by mutating their
- * transforms directly (no WebGL, no per-frame React re-render).
+ * Curved-wall (shallow cylindrical arc) layout for the session panels — a 3D
+ * mission-control display. Panels sit on a cylinder arc so the wall curves away
+ * at the sides (depth), but they're oriented to face MOSTLY toward the camera
+ * (a gentle tilt, not full tangent), so every panel stays readable. No back
+ * panels, no extreme top/bottom — only a front arc with up to three rows.
  */
 
-export type SphereMode = 'front' | 'full' | 'ring'
-
-export interface Slot {
-  lon: number // radians
-  lat: number // radians
-}
+export type Vec3 = [number, number, number]
 
 const DEG = Math.PI / 180
+const R_CYL = 3.8 // arc radius (scene units) — shallow curve
+const ROW_H = 1.78 // vertical spacing between rows
+const TILT = 0.52 // fraction of the arc angle applied as tilt (gentle, readable)
 
-// Curved video-wall grid on the front hemisphere. Index 0 is the dead-center
-// cell (reserved for the focused agent); the rest wrap around it in a 3x3, with
-// an outer ring for >9 sessions. lon/lat stay moderate so panels tilt with the
-// sphere yet remain readable (no back-facing / mirrored cards).
-const FRONT_SLOTS: Slot[] = [
-  { lon: 0, lat: 0 }, // center (focused)
-  { lon: 0, lat: 38 }, // top center
-  { lon: -43, lat: 34 }, // top left
-  { lon: 43, lat: 34 }, // top right
-  { lon: -44, lat: 0 }, // mid left
-  { lon: 44, lat: 0 }, // mid right
-  { lon: 0, lat: -38 }, // bottom center
-  { lon: -43, lat: -34 }, // bottom left
-  { lon: 43, lat: -34 }, // bottom right
-  { lon: -72, lat: 20 }, // outer ring →
-  { lon: 72, lat: 20 },
-  { lon: -72, lat: -20 },
-  { lon: 72, lat: -20 },
-  { lon: 0, lat: 60 },
-  { lon: 0, lat: -60 },
-  { lon: -78, lat: 0 },
-  { lon: 78, lat: 0 }
-].map((s) => ({ lon: s.lon * DEG, lat: s.lat * DEG }))
-
-export function slotsFor(mode: SphereMode, count: number): Slot[] {
-  if (count <= 0) return []
-  if (mode === 'ring') {
-    return Array.from({ length: count }, (_, i) => ({ lon: (i / count) * 2 * Math.PI, lat: 0 }))
-  }
-  if (mode === 'full') {
-    const golden = Math.PI * (3 - Math.sqrt(5))
-    return Array.from({ length: count }, (_, i) => {
-      const y = count === 1 ? 0 : 1 - (i / (count - 1)) * 2
-      return { lon: golden * i, lat: Math.asin(Math.max(-1, Math.min(1, y))) }
-    })
-  }
-  // front hemisphere
-  if (count <= FRONT_SLOTS.length) return FRONT_SLOTS.slice(0, count)
-  const out = FRONT_SLOTS.slice()
-  const extra = count - FRONT_SLOTS.length
-  // Keep overflow on the FRONT hemisphere (alternating high/low bands) rather
-  // than wrapping a full ring to the back (which would render mirrored cards).
-  for (let i = 0; i < extra; i++) {
-    const t = extra === 1 ? 0.5 : i / (extra - 1)
-    out.push({ lon: (-85 + 170 * t) * DEG, lat: (i % 2 === 0 ? 50 : -50) * DEG })
-  }
-  return out
+export interface WallNode {
+  position: Vec3
+  normal: Vec3
 }
 
-/** Convert a lon/lat slot to a 3D position on a sphere of the given radius. */
-export function positionFor(slot: Slot, radius: number): [number, number, number] {
-  const cl = Math.cos(slot.lat)
-  return [
-    cl * Math.sin(slot.lon) * radius,
-    Math.sin(slot.lat) * radius,
-    cl * Math.cos(slot.lon) * radius
-  ]
+/**
+ * Curved-wall cells as (angle°, row), ordered by centrality. Index 0 is the
+ * dead-center cell (the focused session). Rows: 0 = middle, +1 = upper,
+ * -1 = lower. Ordering follows the count rules: ≤4 one row, 5–8 two rows,
+ * 9–16 three rows.
+ */
+const WALL: [number, number][] = [
+  [0, 0], // 0  center (focused)
+  [-36, 0], // 1  mid sides
+  [36, 0], // 2
+  [0, 1], // 3  upper-center  → 5: a balanced + cross
+  [0, -1], // 4  lower-center
+  [-32, 1], // 5  upper sides
+  [32, 1], // 6
+  [-32, -1], // 7  lower sides → 9: a clean 3x3
+  [32, -1], // 8
+  [-63, 0], // 9  mid far
+  [63, 0], // 10
+  [-57, 1], // 11 upper far
+  [57, 1], // 12
+  [-57, -1], // 13 lower far
+  [57, -1], // 14
+  [-49, 0], // 15
+  [49, 0] // 16
+]
+
+function place(angleDeg: number, row: number): WallNode {
+  const a = angleDeg * DEG
+  const ta = a * TILT // gentle tilt: panels face mostly toward the camera
+  return {
+    position: [R_CYL * Math.sin(a), row * ROW_H, R_CYL * Math.cos(a) - R_CYL],
+    normal: [Math.sin(ta), 0, Math.cos(ta)]
+  }
+}
+
+/** Lay out `count` panels on the curved wall (index 0 = center / focused). */
+export function wallLayout(count: number): WallNode[] {
+  if (count <= 0) return []
+  if (count === 1) return [place(0, 0)]
+  if (count === 2) return [place(-24, 0), place(24, 0)] // two side-by-side
+  const out: WallNode[] = []
+  for (let i = 0; i < count; i++) {
+    const slot = WALL[i]
+    if (slot) {
+      out.push(place(slot[0], slot[1]))
+    } else {
+      // Overflow (>17 sessions): widen the arc, cycle rows.
+      const k = i - WALL.length
+      const angle = (k % 2 === 0 ? -1 : 1) * (70 + Math.floor(k / 2) * 7)
+      out.push(place(angle, k % 3 === 0 ? 0 : k % 3 === 1 ? 1 : -1))
+    }
+  }
+  return out
 }
