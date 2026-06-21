@@ -8,8 +8,8 @@ import { CameraRig } from './CameraRig'
 import { positionFor, slotsFor, type SphereMode } from './sphereLayout'
 
 const RADIUS = 2.5
-// Tuned so transform-mode cards form a readable curved grid (see smoke centerW).
-const DISTANCE_FACTOR = 2.4
+// Tuned so transform-mode cards form a dense, readable curved grid (see capture).
+const DISTANCE_FACTOR = 2.9
 
 /** In-canvas content: the glowing globe, the curved grid of panels, controls. */
 export function SphereScene({ subMode }: { subMode: SphereMode }): React.JSX.Element {
@@ -84,13 +84,17 @@ export function SphereScene({ subMode }: { subMode: SphereMode }): React.JSX.Ele
         <sphereGeometry args={[RADIUS - 0.22, 48, 48]} />
         <meshStandardMaterial color="#070b16" roughness={1} metalness={0} />
       </mesh>
-      {/* Glowing wireframe shells. */}
+      {/* Glowing wireframe shells — subtle so the cards stay the focus. */}
       <mesh>
-        <icosahedronGeometry args={[RADIUS, 5]} />
-        <meshBasicMaterial color="#2f6bd6" wireframe transparent opacity={0.13} />
+        <icosahedronGeometry args={[RADIUS, 3]} />
+        <meshBasicMaterial color="#2f6bd6" wireframe transparent opacity={0.08} />
       </mesh>
       <mesh>
-        <icosahedronGeometry args={[RADIUS + 0.4, 1]} />
+        <icosahedronGeometry args={[RADIUS + 0.05, 24]} />
+        <meshBasicMaterial color="#3a7bff" wireframe transparent opacity={0.04} />
+      </mesh>
+      <mesh>
+        <icosahedronGeometry args={[RADIUS + 0.45, 1]} />
         <meshBasicMaterial color="#3a7bff" wireframe transparent opacity={0.05} />
       </mesh>
 

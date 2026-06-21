@@ -19,22 +19,22 @@ const DEG = Math.PI / 180
 // sphere yet remain readable (no back-facing / mirrored cards).
 const FRONT_SLOTS: Slot[] = [
   { lon: 0, lat: 0 }, // center (focused)
-  { lon: 0, lat: 40 }, // top center
-  { lon: -45, lat: 37 }, // top left
-  { lon: 45, lat: 37 }, // top right
-  { lon: -52, lat: 0 }, // mid left
-  { lon: 52, lat: 0 }, // mid right
-  { lon: 0, lat: -40 }, // bottom center
-  { lon: -45, lat: -37 }, // bottom left
-  { lon: 45, lat: -37 }, // bottom right
-  { lon: -82, lat: 22 }, // outer ring →
-  { lon: 82, lat: 22 },
-  { lon: -82, lat: -22 },
-  { lon: 82, lat: -22 },
-  { lon: 0, lat: 66 },
-  { lon: 0, lat: -66 },
-  { lon: -88, lat: 0 },
-  { lon: 88, lat: 0 }
+  { lon: 0, lat: 38 }, // top center
+  { lon: -43, lat: 34 }, // top left
+  { lon: 43, lat: 34 }, // top right
+  { lon: -44, lat: 0 }, // mid left
+  { lon: 44, lat: 0 }, // mid right
+  { lon: 0, lat: -38 }, // bottom center
+  { lon: -43, lat: -34 }, // bottom left
+  { lon: 43, lat: -34 }, // bottom right
+  { lon: -72, lat: 20 }, // outer ring →
+  { lon: 72, lat: 20 },
+  { lon: -72, lat: -20 },
+  { lon: 72, lat: -20 },
+  { lon: 0, lat: 60 },
+  { lon: 0, lat: -60 },
+  { lon: -78, lat: 0 },
+  { lon: 78, lat: 0 }
 ].map((s) => ({ lon: s.lon * DEG, lat: s.lat * DEG }))
 
 export function slotsFor(mode: SphereMode, count: number): Slot[] {
