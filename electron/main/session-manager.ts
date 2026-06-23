@@ -110,6 +110,7 @@ export class SessionManager extends EventEmitter {
       const meta: SessionMeta = {
         id: raw.id,
         name: (raw.name ?? '').trim() || deriveName(command),
+        description: clampDescription(raw.description),
         command,
         cwd: (raw.cwd ?? '').trim() || homedir(),
         env: sanitizeEnv(raw.env),
@@ -141,6 +142,7 @@ export class SessionManager extends EventEmitter {
     const meta: SessionMeta = {
       id: randomUUID(),
       name: (input.name ?? '').trim() || deriveName(command),
+      description: clampDescription(input.description),
       command,
       cwd: (input.cwd ?? '').trim() || homedir(),
       env: sanitizeEnv(input.env),
@@ -313,6 +315,7 @@ export class SessionManager extends EventEmitter {
     const src = this.require(id).meta
     return this.create({
       name: `${src.name} copy`,
+      description: src.description,
       command: src.command,
       cwd: src.cwd,
       env: { ...src.env },
@@ -329,6 +332,7 @@ export class SessionManager extends EventEmitter {
     const live = this.require(id)
     const m = live.meta
     if (typeof patch.name === 'string' && patch.name.trim()) m.name = patch.name.trim()
+    if (typeof patch.description === 'string') m.description = clampDescription(patch.description)
     if (typeof patch.command === 'string' && patch.command.trim()) m.command = patch.command.trim()
     if (typeof patch.cwd === 'string') m.cwd = patch.cwd.trim() || homedir()
     if (patch.env) m.env = sanitizeEnv(patch.env)
@@ -512,6 +516,13 @@ export class SessionManager extends EventEmitter {
     env.TERM = env.TERM || 'xterm-256color'
     return env
   }
+}
+
+const MAX_DESCRIPTION = 280
+
+/** Coerce arbitrary input into a trimmed, length-capped description string. */
+function clampDescription(raw: unknown): string {
+  return typeof raw === 'string' ? raw.trim().slice(0, MAX_DESCRIPTION) : ''
 }
 
 /** Accept only a hex color (#rgb/#rrggbb) or a palette color as an accent. */

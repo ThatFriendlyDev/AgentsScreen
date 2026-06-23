@@ -13,6 +13,8 @@ export type SessionStatus = 'running' | 'stopped' | 'exited' | 'error'
 export interface SessionMeta {
   id: string
   name: string
+  /** Optional human-written description, shown on the session's Sphere panel. */
+  description: string
   /** Command line to run, e.g. "claude" or "claude --dangerously-skip-permissions". */
   command: string
   /** Absolute working directory the command runs in. */
@@ -41,6 +43,7 @@ export interface SessionMeta {
 /** Input accepted when creating a new session. All fields optional → defaults applied. */
 export interface CreateSessionInput {
   name?: string
+  description?: string
   command?: string
   cwd?: string
   env?: Record<string, string>
@@ -52,6 +55,7 @@ export interface CreateSessionInput {
 /** Fields that can be edited on an existing session. */
 export interface UpdateSessionPatch {
   name?: string
+  description?: string
   command?: string
   cwd?: string
   env?: Record<string, string>
