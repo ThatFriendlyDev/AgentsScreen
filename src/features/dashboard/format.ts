@@ -11,6 +11,23 @@ export function projectName(cwd: string): string {
   return parts[parts.length - 1] || cwd || 'unknown'
 }
 
+/** Rough token estimate from byte count (~4 bytes/token), e.g. "278", "1.2k". */
+export function tokenEstimate(bytes: number): string {
+  const t = bytes / 4
+  return t >= 1000 ? (t / 1000).toFixed(1) + 'k' : String(Math.round(t))
+}
+
+/** Compact elapsed duration from milliseconds, e.g. "9s", "3m", "2h", "1d". */
+export function shortDuration(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  if (s < 60) return `${s}s`
+  const m = Math.floor(s / 60)
+  if (m < 60) return `${m}m`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}h`
+  return `${Math.floor(h / 24)}d`
+}
+
 /** Human relative time; `now` is passed so it recomputes with the 1s tick. */
 export function relativeTime(ts: number, now: number): string {
   if (!ts) return '—'

@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import * as nodePty from '@lydell/node-pty'
 import type { IPty } from '@lydell/node-pty'
-import { buildSpawnPlan, resolveCwd, resolveExecutable } from './spawn'
+import { buildSpawnPlan, resolveCwd, resolveExecutable, resolveLaunch } from './spawn'
 import { ACCENT_COLORS, DEFAULT_ACCENT } from '../../src/types/session'
 import type {
   CreateSessionInput,
@@ -199,9 +199,13 @@ export class SessionManager extends EventEmitter {
       )
     }
 
+    // node-pty can only CreateProcess a real executable, so wrap .cmd/.bat/.ps1
+    // shims (e.g. an npm-installed `claude`) in their interpreter.
+    const launch = resolveLaunch(executable, plan.args, env, check.dir)
+
     let proc: IPty
     try {
-      proc = nodePty.spawn(executable, plan.args, {
+      proc = nodePty.spawn(launch.file, launch.args, {
         name: 'xterm-256color',
         cols: DEFAULT_COLS,
         rows: DEFAULT_ROWS,
@@ -226,6 +230,16 @@ export class SessionManager extends EventEmitter {
 
     // Stream output to listeners (forwarded to the renderer in index.ts).
     live.dataDisposable = proc.onData((chunk) => {
+      // node-pty's ConPTY pid is 0 at spawn and only resolves once the console
+      // connection completes (shortly before the first output). Capture the real
+      // pid here so the UI shows it and — crucially — so hardKillTree() can reap
+      // the whole process tree (it no-ops on pid <= 0).
+      if (!live.ptyPid && proc.pid) {
+        live.ptyPid = proc.pid
+        live.meta.pid = proc.pid
+        this.emit('status', live.meta)
+        this.emit('persist')
+      }
       live.meta.lastActiveAt = Date.now()
       this.emit('data', id, chunk)
     })
@@ -258,7 +272,7 @@ export class SessionManager extends EventEmitter {
       return live.meta
     }
     live.stopping = true
-    const pid = live.ptyPid
+    const pid = live.pty.pid || live.ptyPid
     try {
       live.pty.kill()
       // Also reap the whole process tree on Windows; node-pty does not always
@@ -332,7 +346,7 @@ export class SessionManager extends EventEmitter {
     if (!live) return
     if (live.pty) {
       live.stopping = true
-      const pid = live.ptyPid
+      const pid = live.pty.pid || live.ptyPid
       try {
         live.pty.kill()
       } catch {
@@ -374,7 +388,7 @@ export class SessionManager extends EventEmitter {
     for (const live of this.sessions.values()) {
       if (live.pty) {
         live.stopping = true
-        const pid = live.ptyPid
+        const pid = live.pty.pid || live.ptyPid
         try {
           live.pty.kill()
         } catch {
@@ -451,7 +465,7 @@ export class SessionManager extends EventEmitter {
       }
       live.stopping = true
       const proc = live.pty
-      const pid = live.ptyPid
+      const pid = proc.pid || live.ptyPid
       let settled = false
       let timer: ReturnType<typeof setTimeout>
       const done = (): void => {

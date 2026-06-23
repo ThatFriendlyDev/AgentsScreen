@@ -3,7 +3,7 @@ import type { SessionMeta } from '../../types/session'
 import type { ActivityState } from '../../types/workspace'
 import { activity, ACTIVITY_META } from '../../state/sessionActivity'
 import { useSessionActivity } from '../dashboard/useSessionActivity'
-import { relativeTime } from '../dashboard/format'
+import { relativeTime, tokenEstimate } from '../dashboard/format'
 import { ActivityChart } from './ActivityChart'
 import { TerminalMount } from '../workspace/TerminalMount'
 import { StatusDot } from '../../components/StatusDot'
@@ -35,11 +35,6 @@ function statusSummary(session: SessionMeta, state: ActivityState): string {
     default:
       return 'Stopped'
   }
-}
-
-const fmtK = (bytes: number): string => {
-  const t = bytes / 4 // rough token estimate
-  return t >= 1000 ? (t / 1000).toFixed(1) + 'k' : String(Math.round(t))
 }
 
 /**
@@ -90,7 +85,7 @@ export function SessionDetails({
       <div className="details-status">
         <StatusDot status={session.status} />
         <span className="details-status-label">{ACTIVITY_META[state].label.toUpperCase()}</span>
-        {session.pid != null && <span className="details-pid">PID {session.pid}</span>}
+        {!!session.pid && <span className="details-pid">PID {session.pid}</span>}
       </div>
 
       <dl className="details-grid">
@@ -103,7 +98,7 @@ export function SessionDetails({
         />
         <Row
           label="Tokens (est.)"
-          value={`${fmtK(activity.inputBytes(session.id))} in / ${fmtK(activity.printableBytes(session.id))} out`}
+          value={`${tokenEstimate(activity.inputBytes(session.id))} in / ${tokenEstimate(activity.printableBytes(session.id))} out`}
         />
       </dl>
 

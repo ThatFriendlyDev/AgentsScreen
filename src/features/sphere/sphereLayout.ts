@@ -33,7 +33,10 @@ function place(thetaDeg: number, row: number, scale: number): WallNode {
   return {
     // convex from the viewer: center nearest, sides curve away (z decreases)
     position: [R_CYL * Math.sin(t), row * ROW_H, R_CYL * (Math.cos(t) - 1)],
-    rotationY: -t * 0.6, // gentle inward tilt so side panels still face the camera
+    // Face along the wall's outward surface normal (sin t, 0, cos t): a plane's
+    // default +z facing maps to that direction under a Y-rotation of exactly t,
+    // so each panel sits flush and faces the same way as the surface it's on.
+    rotationY: t,
     scale
   }
 }

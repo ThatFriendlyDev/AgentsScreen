@@ -186,6 +186,46 @@
   font-size: 11px;
 }
 
+/* ---- Center panel "status hero" (instead of a duplicate of the inspector) ---- */
+.sp-hero {
+  padding: 4px 12px 11px;
+}
+.sp-hero .activity-chart {
+  height: 38px;
+  margin-bottom: 6px;
+}
+.sp-hero-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: 11px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+.sp-hero-row:first-of-type {
+  border-top: none;
+}
+.sp-hero-state {
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  color: var(--accent);
+}
+.sp-hero-time {
+  color: var(--text-faint);
+}
+.sp-hero-label {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+.sp-hero-val {
+  font-family: var(--font-mono);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .sphere-empty {
   position: absolute;
   inset: 0;
