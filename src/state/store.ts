@@ -41,6 +41,7 @@ interface AppState {
 
   // ---- ui ----
   newSessionOpen: boolean
+  editSessionId: string | null
   settingsOpen: boolean
   paletteOpen: boolean
   renamingId: string | null
@@ -91,6 +92,8 @@ interface AppState {
   // ---- ui actions ----
   openNewSession(): void
   closeNewSession(): void
+  openEditSession(id: string): void
+  closeEditSession(): void
   openSettings(): void
   closeSettings(): void
   openPalette(): void
@@ -208,6 +211,7 @@ export const useStore = create<AppState>()((set, get) => ({
   startedIds: new Set(),
 
   newSessionOpen: false,
+  editSessionId: null,
   settingsOpen: false,
   paletteOpen: false,
   renamingId: null,
@@ -545,6 +549,12 @@ export const useStore = create<AppState>()((set, get) => ({
   },
   closeNewSession() {
     set({ newSessionOpen: false })
+  },
+  openEditSession(id) {
+    set({ editSessionId: id, paletteOpen: false })
+  },
+  closeEditSession() {
+    set({ editSessionId: null })
   },
   openSettings() {
     set({ settingsOpen: true, paletteOpen: false })
