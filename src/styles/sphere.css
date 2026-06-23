@@ -382,6 +382,53 @@
   font-family: var(--font-mono);
   font-size: 11.5px;
 }
+
+/* ---- Inspector editable identity fields ---- */
+.details-name-input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 3px 6px;
+  font-size: 18px;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+}
+.details-name-input:hover {
+  border-color: var(--border);
+}
+.details-name-input:focus {
+  outline: none;
+  background: var(--bg);
+  border-color: var(--accent);
+}
+.details-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.details-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.details-field textarea.input {
+  resize: vertical;
+  min-height: 38px;
+  line-height: 1.35;
+}
+.details-field-error {
+  font-size: 11px;
+  color: var(--danger);
+}
+.details-field-hint {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
 .details-section-label,
 .details-output-head {
   font-size: 12px;

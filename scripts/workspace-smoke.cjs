@@ -72,7 +72,7 @@ async function run(wc) {
     const hasCenter = await wc.executeJavaScript('!!document.querySelector(".sphere-panel.center")')
     const hasDetails = await wc.executeJavaScript('!!document.querySelector(".details-panel")')
     const hasCanvas = await wc.executeJavaScript('!!document.querySelector(".sphere-canvas canvas")')
-    const detailsName = await wc.executeJavaScript('(document.querySelector(".details-name")||{}).textContent || ""')
+    const detailsName = await wc.executeJavaScript('(document.querySelector(".details-name-input")||{}).value || ""')
     const hasChart = await wc.executeJavaScript('!!document.querySelector(".activity-chart .chart-bar")')
     // Panels must be reasonably sized (the broken version rendered ~600px+ cards).
     const centerW = await wc.executeJavaScript(

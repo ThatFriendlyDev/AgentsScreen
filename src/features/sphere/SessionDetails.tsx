@@ -8,6 +8,7 @@ import { ActivityChart } from './ActivityChart'
 import { TerminalMount } from '../workspace/TerminalMount'
 import { StatusDot } from '../../components/StatusDot'
 import { ResizeHandle } from '../../components/ResizeHandle'
+import { InspectorFields } from './InspectorFields'
 import {
   FocusIcon,
   RestartIcon,
@@ -69,18 +70,7 @@ export function SessionDetails({
     <aside className="details-panel" style={{ width }}>
       <ResizeHandle side="left" onResize={onResize} />
 
-      <div className="details-head">
-        <h2 className="details-name" title={session.name}>
-          {session.name}
-        </h2>
-        <button
-          className={`icon-btn ${session.pinned ? 'on' : ''}`}
-          title={session.pinned ? 'Unpin' : 'Pin'}
-          onClick={() => togglePin(session.id)}
-        >
-          <PinIcon size={15} />
-        </button>
-      </div>
+      <InspectorFields key={session.id} session={session} />
 
       <div className="details-status">
         <StatusDot status={session.status} />
@@ -90,7 +80,6 @@ export function SessionDetails({
 
       <dl className="details-grid">
         <Row label="Command" value={session.command} mono />
-        <Row label="Working Directory" value={session.cwd} mono />
         <Row label="Started" value={session.startedAt ? relativeTime(session.startedAt, now) : '—'} />
         <Row
           label="Last Activity"
