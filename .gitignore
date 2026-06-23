@@ -8,3 +8,6 @@ tmp/
 .vite/
 .eslintcache
 demo/
+
+# Personal Claude Code settings (local overrides)
+.claude/settings.local.json
