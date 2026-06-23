@@ -178,12 +178,34 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sphere-panel .terminal-preview {
-  border-bottom: none;
-  font-size: 10px;
+/* ---- Orbit (non-selected) panel info layout ---- */
+.sp-status {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--accent);
+  flex-shrink: 0;
 }
-.center .terminal-preview {
+.sp-info {
+  padding: 0 10px 9px;
+}
+.sp-desc {
+  margin: 0 0 6px;
   font-size: 11px;
+  line-height: 1.35;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sp-desc-empty {
+  color: var(--text-faint);
+  font-style: italic;
+}
+.sp-info .sp-cwd {
+  padding: 0;
 }
 
 /* ---- Center panel "status hero" (instead of a duplicate of the inspector) ---- */
