@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { SessionMeta } from '../../types/session'
 import { useStore } from '../../state/store'
 import { PinIcon, FolderIcon } from '../../components/Icons'
@@ -19,6 +19,35 @@ export function InspectorFields({ session }: { session: SessionMeta }): React.JS
   const [desc, setDesc] = useState(session.description)
   const [cwd, setCwd] = useState(session.cwd)
   const [cwdError, setCwdError] = useState<string | null>(null)
+
+  // Latest drafts + session, so the unmount flush below reads current values
+  // instead of stale closure captures.
+  const nameRef = useRef(name)
+  const descRef = useRef(desc)
+  const cwdRef = useRef(cwd)
+  const sessionRef = useRef(session)
+  nameRef.current = name
+  descRef.current = desc
+  cwdRef.current = cwd
+  sessionRef.current = session
+
+  // Clicking away (empty space deselects, or selecting another panel) unmounts
+  // this inspector and can pre-empt the inputs' onBlur, dropping an in-progress
+  // edit. Flush any pending name/description/cwd change on unmount so it persists.
+  useEffect(() => {
+    return () => {
+      const s = sessionRef.current
+      const n = nameRef.current.trim()
+      if (n && n !== s.name) rename(s.id, n)
+      if (descRef.current !== s.description) update(s.id, { description: descRef.current })
+      const c = cwdRef.current.trim()
+      if (c && c !== s.cwd) {
+        void window.agentAPI.validateDir(c).then((check) => {
+          if (check.ok) update(s.id, { cwd: c })
+        })
+      }
+    }
+  }, [rename, update])
 
   const isRunning = session.status === 'running'
 
