@@ -258,6 +258,23 @@ body {
 .resize-handle.resize-left {
   left: -4px;
 }
+.resize-handle.resize-top {
+  top: -4px;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 8px;
+  cursor: row-resize;
+}
+.resize-handle.resize-top::after {
+  top: 3px;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 2px;
+}
 .resize-handle::after {
   content: '';
   position: absolute;
