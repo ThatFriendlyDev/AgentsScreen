@@ -18,9 +18,10 @@ import {
 } from '../../components/Icons'
 
 /**
- * Right-hand details panel for the selected session. The output area is a real
- * interactive terminal (the reparented xterm), so you can read Claude's TUI
- * correctly and type/chat right here. Resizable via the left-edge handle.
+ * Right-hand details panel for the selected session: editable identity fields,
+ * status, metrics, and actions. The interactive terminal lives in the Sphere
+ * view's bottom dock (SphereTerminalDock), not here. Resizable via the left-edge
+ * handle.
  */
 export function SessionDetails({
   session,

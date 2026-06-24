@@ -35,9 +35,14 @@ export function SphereView(): React.JSX.Element {
             dpr={[1, 2]}
             gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
             onCreated={({ gl }) => {
+              // Let the GPU context auto-restore instead of going permanently blank
+              // if it is ever lost (e.g. heavy view switching / GPU reset).
               gl.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault())
             }}
             onPointerMissed={(e) => {
+              // R3F's native click listener runs before React delegation, so a
+              // panel click would otherwise fire this too. Ignore clicks that
+              // landed on a panel; only true empty-space clicks deselect.
               const t = e.target as HTMLElement | null
               if (t?.closest?.('[data-session-id]')) return
               deselect()
