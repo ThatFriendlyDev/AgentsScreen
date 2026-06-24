@@ -46,7 +46,10 @@ export class Store {
           focusedId: typeof rl.focusedId === 'string' ? rl.focusedId : null,
           gridColumns: Number.isFinite(rl.gridColumns) ? rl.gridColumns : 0,
           sidebarWidth: Number.isFinite(rl.sidebarWidth) ? rl.sidebarWidth : DEFAULT_LAYOUT.sidebarWidth,
-          detailsWidth: Number.isFinite(rl.detailsWidth) ? rl.detailsWidth : DEFAULT_LAYOUT.detailsWidth
+          detailsWidth: Number.isFinite(rl.detailsWidth) ? rl.detailsWidth : DEFAULT_LAYOUT.detailsWidth,
+          sphereTermHeight: Number.isFinite(rl.sphereTermHeight)
+            ? rl.sphereTermHeight
+            : DEFAULT_LAYOUT.sphereTermHeight
         }
         return {
           version: 1,

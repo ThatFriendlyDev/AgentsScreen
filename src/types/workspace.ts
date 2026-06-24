@@ -66,6 +66,8 @@ export interface WorkspaceLayout {
   /** Resizable panel widths (px). */
   sidebarWidth: number
   detailsWidth: number
+  /** Height (px) of the Sphere view's bottom terminal dock. */
+  sphereTermHeight: number
 }
 
 export const DEFAULT_LAYOUT: WorkspaceLayout = {
@@ -74,5 +76,6 @@ export const DEFAULT_LAYOUT: WorkspaceLayout = {
   focusedId: null,
   gridColumns: 0,
   sidebarWidth: 272,
-  detailsWidth: 360
+  detailsWidth: 360,
+  sphereTermHeight: 320
 }
