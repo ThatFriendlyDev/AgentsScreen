@@ -1,11 +1,9 @@
 import { useStore } from '../../state/store'
 import type { SessionMeta } from '../../types/session'
-import type { ActivityState } from '../../types/workspace'
 import { activity, ACTIVITY_META } from '../../state/sessionActivity'
 import { useSessionActivity } from '../dashboard/useSessionActivity'
 import { relativeTime, tokenEstimate } from '../dashboard/format'
 import { ActivityChart } from './ActivityChart'
-import { TerminalMount } from '../workspace/TerminalMount'
 import { StatusDot } from '../../components/StatusDot'
 import { ResizeHandle } from '../../components/ResizeHandle'
 import { InspectorFields } from './InspectorFields'
@@ -18,25 +16,6 @@ import {
   FolderIcon,
   PinIcon
 } from '../../components/Icons'
-
-function statusSummary(session: SessionMeta, state: ActivityState): string {
-  switch (session.status) {
-    case 'running':
-      return state === 'active'
-        ? 'Running (active output)'
-        : state === 'waiting'
-          ? 'Waiting for input'
-          : state === 'starting'
-            ? 'Starting…'
-            : 'Running (idle)'
-    case 'exited':
-      return `Exited (code ${session.exitCode ?? '?'})`
-    case 'error':
-      return session.errorMessage ?? 'Error'
-    default:
-      return 'Stopped'
-  }
-}
 
 /**
  * Right-hand details panel for the selected session. The output area is a real
@@ -54,7 +33,6 @@ export function SessionDetails({
 }): React.JSX.Element {
   const { state, lastOutputAt } = useSessionActivity(session)
   useStore((s) => s.nowTick)
-  const started = useStore((s) => s.startedIds).has(session.id)
   const focusSessionLarge = useStore((s) => s.focusSessionLarge)
   const restart = useStore((s) => s.restart)
   const stop = useStore((s) => s.stop)
@@ -92,27 +70,6 @@ export function SessionDetails({
       </dl>
 
       <ActivityChart data={activity.history(session.id)} />
-
-      <div className="details-output-head">
-        <span>Terminal</span>
-        {isRunning ? (
-          <span className="live-dot">● Live</span>
-        ) : (
-          <span className="details-status-mini">{statusSummary(session, state)}</span>
-        )}
-      </div>
-      {started ? (
-        <div className="details-term">
-          <TerminalMount sessionId={session.id} />
-        </div>
-      ) : (
-        <div className="details-term details-term-empty">
-          <p>Session not started.</p>
-          <button className="btn btn-primary btn-sm" onClick={() => start(session.id)}>
-            <PlayIcon size={14} /> Start to interact
-          </button>
-        </div>
-      )}
 
       <div className="details-actions">
         <button className="btn btn-primary" onClick={() => focusSessionLarge(session.id)}>

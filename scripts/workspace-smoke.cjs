@@ -79,7 +79,7 @@ async function run(wc) {
       'Math.round(((document.querySelector(".sphere-panel.center")||{}).getBoundingClientRect?.()||{width:0}).width)'
     )
     // Details panel hosts a real interactive terminal (started session selected).
-    const detailsTerm = await wc.executeJavaScript('!!document.querySelector(".details-term .xterm")')
+    const detailsTerm = await wc.executeJavaScript('!!document.querySelector(".sphere-term-dock .xterm")')
     const resizeHandles = await wc.executeJavaScript('document.querySelectorAll(".resize-handle").length')
     log('sphere: panels', spherePanels, 'center', hasCenter, 'details', hasDetails, 'canvas', hasCanvas, 'detailsName', JSON.stringify(detailsName), 'chart', hasChart, 'centerW', centerW, 'detailsTerm', detailsTerm, 'resizeHandles', resizeHandles)
 
