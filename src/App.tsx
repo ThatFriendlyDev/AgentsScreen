@@ -12,6 +12,8 @@ import { EditSessionModal } from './features/sessions/EditSessionModal'
 import { SettingsModal } from './features/sessions/SettingsModal'
 import { CommandPalette } from './components/CommandPalette'
 import { LogsDrawer } from './features/logs/LogsDrawer'
+import { ConfirmDialog } from './components/ConfirmDialog'
+import { Toast } from './components/Toast'
 
 export function App(): React.JSX.Element {
   const ready = useStore((s) => s.ready)
@@ -73,6 +75,8 @@ export function App(): React.JSX.Element {
       {editSessionId && <EditSessionModal key={editSessionId} />}
       {settingsOpen && <SettingsModal />}
       {paletteOpen && <CommandPalette />}
+      <ConfirmDialog />
+      <Toast />
     </div>
   )
 }

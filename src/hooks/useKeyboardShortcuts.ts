@@ -17,7 +17,7 @@ export function useKeyboardShortcuts(): void {
       // call stopPropagation in their own capture listeners).
       if (e.key === 'Escape') {
         const s = useStore.getState()
-        if (s.logsOpen && !s.paletteOpen && !s.newSessionOpen && !s.settingsOpen && !s.editSessionId) {
+        if (s.logsOpen && !s.paletteOpen && !s.newSessionOpen && !s.settingsOpen && !s.editSessionId && !s.confirm) {
           e.preventDefault()
           s.closeLogs()
           return
@@ -38,7 +38,7 @@ export function useKeyboardShortcuts(): void {
         return
       }
 
-      if (s.newSessionOpen || s.settingsOpen || s.renamingId || s.paletteOpen) return
+      if (s.newSessionOpen || s.settingsOpen || s.renamingId || s.paletteOpen || s.confirm) return
 
       if (e.key === 'Tab' || e.code === 'Tab') {
         e.preventDefault()
