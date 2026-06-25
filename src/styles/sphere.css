@@ -314,16 +314,260 @@
 
 /* ========================== Details panel ============================= */
 .details-panel {
-  width: 348px;
+  width: 320px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  background: var(--bg-1);
+  gap: 0;
+  padding: 0;
+  background: var(--surface-panel);
   border-left: 1px solid var(--border);
   position: relative;
   min-height: 0;
+  overflow-y: auto;
+}
+
+/* ---- Phase 6: inspector header ---- */
+.insp-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 12px 8px 14px;
+  border-bottom: 1px solid var(--border-divider);
+  flex-shrink: 0;
+}
+.insp-header .status-dot {
+  flex-shrink: 0;
+}
+.insp-header-name {
+  flex: 1;
+  min-width: 0;
+}
+/* Override details-head to be flat in the header slot */
+.insp-header .details-head {
+  display: contents;
+}
+
+/* ---- Status row ---- */
+.insp-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border-divider);
+  flex-shrink: 0;
+}
+
+/* Status badges */
+.insp-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+.insp-badge-running {
+  color: var(--running);
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+.insp-badge-starting {
+  color: var(--starting);
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+.insp-badge-error {
+  color: var(--error);
+  background: rgba(251, 113, 133, 0.12);
+  border: 1px solid rgba(251, 113, 133, 0.35);
+}
+.insp-badge-stopped {
+  color: var(--stopped);
+  background: rgba(139, 151, 179, 0.12);
+  border: 1px solid rgba(139, 151, 179, 0.32);
+}
+.insp-uptime {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+/* ---- Primary action button (full-width, contextual) ---- */
+.insp-primary-btn {
+  margin: 10px 14px 0;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  height: 34px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 6px rgba(13, 150, 176, 0.35);
+}
+
+/* ---- 2×2 action grid ---- */
+.insp-action-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 8px 14px 10px;
+  border-bottom: 1px solid var(--border-divider);
+}
+.insp-action-btn {
+  justify-content: center;
+  font-size: 12px;
+  padding: 6px 8px;
+  gap: 5px;
+}
+.insp-action-danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border-strong));
+}
+.insp-action-danger:hover:not(:disabled) {
+  background: rgba(251, 113, 133, 0.1);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* ---- Sections (Details, Tokens, Description) ---- */
+.insp-section {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-divider);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.insp-section-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+}
+
+/* ---- Details rows (override for new layout) ---- */
+.insp-section .details-grid {
+  margin: 0;
+  gap: 7px;
+}
+.insp-section .details-row {
+  grid-template-columns: 90px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+.insp-section .details-row dt {
+  font-size: 11.5px;
+  padding-top: 1px;
+}
+.insp-section .details-row dd {
+  font-size: 12px;
+}
+
+/* ---- Command chip ---- */
+.insp-cmd-chip {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-mono);
+  background: var(--bg-4);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Directory row with copy button ---- */
+.insp-dir-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.insp-dir-text {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  word-break: break-all;
+  line-height: 1.4;
+}
+.insp-copy-btn {
+  flex-shrink: 0;
+  margin-top: -1px;
+  padding: 3px;
+  color: var(--text-faint);
+}
+.insp-copy-btn:hover {
+  color: var(--accent-light);
+}
+
+/* ---- Token split bar ---- */
+.insp-token-bar {
+  display: flex;
+  height: 6px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--bg-4);
+  gap: 1px;
+}
+.insp-token-in {
+  background: var(--accent);
+  border-radius: 4px 0 0 4px;
+  transition: width 0.3s ease;
+}
+.insp-token-out {
+  background: var(--aqua);
+  border-radius: 0 4px 4px 0;
+  flex: 1;
+  transition: width 0.3s ease;
+}
+.insp-token-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.insp-tok-in-label {
+  color: var(--accent-light);
+}
+.insp-tok-sep {
+  color: var(--text-faint);
+}
+.insp-tok-out-label {
+  color: var(--aqua);
+}
+.insp-tok-total {
+  margin-left: auto;
+  color: var(--text-dim);
+  font-size: 10.5px;
+}
+
+/* ---- Description section ---- */
+.insp-desc-section {
+  border-bottom: none;
+  flex: 1;
+}
+.insp-desc-section .details-fields {
+  gap: 8px;
+}
+.insp-desc-section .details-field textarea.input {
+  min-height: 54px;
+  resize: vertical;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* Override details-panel scrollbar padding */
+.details-panel::-webkit-scrollbar {
+  width: 6px;
+}
+.details-panel::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 3px;
 }
 .details-empty {
   align-items: center;
