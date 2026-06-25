@@ -46,6 +46,7 @@ interface AppState {
   editSessionId: string | null
   settingsOpen: boolean
   paletteOpen: boolean
+  logsOpen: boolean
   renamingId: string | null
   search: string
   sortKey: SortKey
@@ -102,6 +103,8 @@ interface AppState {
   closeSettings(): void
   openPalette(): void
   closePalette(): void
+  toggleLogs(): void
+  closeLogs(): void
   setRenaming(id: string | null): void
   setSearch(q: string): void
   setSortKey(k: SortKey): void
@@ -221,6 +224,7 @@ export const useStore = create<AppState>()((set, get) => ({
   editSessionId: null,
   settingsOpen: false,
   paletteOpen: false,
+  logsOpen: false,
   renamingId: null,
   search: '',
   sortKey: 'pinned',
@@ -582,6 +586,12 @@ export const useStore = create<AppState>()((set, get) => ({
   },
   closePalette() {
     set({ paletteOpen: false })
+  },
+  toggleLogs() {
+    set((s) => ({ logsOpen: !s.logsOpen }))
+  },
+  closeLogs() {
+    set({ logsOpen: false })
   },
   setRenaming(id) {
     set({ renamingId: id })

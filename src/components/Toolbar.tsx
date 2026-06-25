@@ -32,6 +32,8 @@ export function Toolbar(): React.JSX.Element {
   const openNewSession = useStore((s) => s.openNewSession)
   const openSettings = useStore((s) => s.openSettings)
   const openPalette = useStore((s) => s.openPalette)
+  const logsOpen = useStore((s) => s.logsOpen)
+  const toggleLogs = useStore((s) => s.toggleLogs)
   const search = useStore((s) => s.search)
   const setSearch = useStore((s) => s.setSearch)
 
@@ -91,9 +93,9 @@ export function Toolbar(): React.JSX.Element {
       <div className="tb-spacer" />
 
       <button
-        className={`icon-btn ${mode === 'logs' ? 'tb-on' : ''}`}
+        className={`icon-btn ${logsOpen ? 'tb-on' : ''}`}
         title="Activity log"
-        onClick={() => setMode('logs')}
+        onClick={toggleLogs}
       >
         <LogsIcon size={17} />
       </button>

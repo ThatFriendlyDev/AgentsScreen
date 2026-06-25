@@ -13,6 +13,17 @@ import { useStore } from '../state/store'
 export function useKeyboardShortcuts(): void {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      // Esc closes the logs drawer (lower priority than modals/palette which
+      // call stopPropagation in their own capture listeners).
+      if (e.key === 'Escape') {
+        const s = useStore.getState()
+        if (s.logsOpen && !s.paletteOpen && !s.newSessionOpen && !s.settingsOpen && !s.editSessionId) {
+          e.preventDefault()
+          s.closeLogs()
+          return
+        }
+      }
+
       const mod = e.ctrlKey || e.metaKey
       if (!mod) return
       const s = useStore.getState()
