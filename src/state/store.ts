@@ -19,6 +19,13 @@ export type LayoutTarget = 'current' | 'grid' | 'background'
 
 const MAX_EVENTS = 500
 
+export interface ConfirmState {
+  title: string
+  body: string
+  label: string
+  onConfirm: () => void
+}
+
 interface AppState {
   // ---- data ----
   sessions: SessionMeta[]
@@ -41,15 +48,21 @@ interface AppState {
   startedIds: Set<string>
 
   // ---- ui ----
+  sidebarOpen: boolean
   newSessionOpen: boolean
   editSessionId: string | null
   settingsOpen: boolean
   paletteOpen: boolean
+  logsOpen: boolean
   renamingId: string | null
   search: string
   sortKey: SortKey
   filter: FilterKey
   selectedIds: Set<string>
+  /** Non-null when a confirm dialog should be shown. */
+  confirm: ConfirmState | null
+  /** Non-null when a toast should be shown. */
+  toast: string | null
 
   // ---- lifecycle ----
   init(): Promise<void>
@@ -73,6 +86,11 @@ interface AppState {
   copyOutput(id?: string): Promise<void>
   openCwd(id?: string): Promise<void>
 
+  // ---- overlay actions ----
+  showConfirm(state: ConfirmState): void
+  closeConfirm(): void
+  showToast(msg: string): void
+
   // ---- workspace actions ----
   setMode(mode: LayoutMode): void
   selectSession(id: string): void
@@ -92,6 +110,7 @@ interface AppState {
   focusSlot(index: number): void
 
   // ---- ui actions ----
+  toggleSidebar(): void
   openNewSession(): void
   closeNewSession(): void
   openEditSession(id: string): void
@@ -100,6 +119,8 @@ interface AppState {
   closeSettings(): void
   openPalette(): void
   closePalette(): void
+  toggleLogs(): void
+  closeLogs(): void
   setRenaming(id: string | null): void
   setSearch(q: string): void
   setSortKey(k: SortKey): void
@@ -214,15 +235,19 @@ export const useStore = create<AppState>()((set, get) => ({
   sphereTermHeight: 320,
   startedIds: new Set(),
 
+  sidebarOpen: true,
   newSessionOpen: false,
   editSessionId: null,
   settingsOpen: false,
   paletteOpen: false,
+  logsOpen: false,
   renamingId: null,
   search: '',
   sortKey: 'pinned',
   filter: 'all',
   selectedIds: new Set(),
+  confirm: null,
+  toast: null,
 
   async init() {
     const [sessions, settings, layout] = await Promise.all([
@@ -347,10 +372,13 @@ export const useStore = create<AppState>()((set, get) => ({
     const session = get().sessions.find((s) => s.id === id)
     if (!session) return
     if (session.status === 'running') {
-      const ok = window.confirm(
-        `Remove “${session.name}”?\n\nThis stops the running agent and discards its terminal output. This cannot be undone.`
-      )
-      if (!ok) return
+      get().showConfirm({
+        title: `Delete “${session.name}”?`,
+        body: 'This stops the running agent and discards its terminal output. This cannot be undone.',
+        label: 'Delete session',
+        onConfirm: () => void get().remove(id)
+      })
+      return
     }
     void get().remove(id)
   },
@@ -369,6 +397,7 @@ export const useStore = create<AppState>()((set, get) => ({
       const meta = await api.duplicateSession(id)
       get().applyStatus(meta)
       get().openInWorkspace(meta.id, 'current')
+      get().showToast('Duplicated session')
     } catch (err) {
       console.error('duplicate failed:', err)
     }
@@ -401,6 +430,7 @@ export const useStore = create<AppState>()((set, get) => ({
     if (!target) return
     try {
       await navigator.clipboard.writeText(terminals.getText(target))
+      get().showToast('Copied output')
     } catch (err) {
       console.error('copyOutput failed:', err)
     }
@@ -412,6 +442,7 @@ export const useStore = create<AppState>()((set, get) => ({
     if (!session) return
     try {
       await api.openPath(session.cwd)
+      get().showToast('Opened directory')
     } catch (err) {
       console.error('openPath failed:', err)
     }
@@ -553,6 +584,9 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   // ---- ui actions ----
+  toggleSidebar() {
+    set((s) => ({ sidebarOpen: !s.sidebarOpen }))
+  },
   openNewSession() {
     set({ newSessionOpen: true, paletteOpen: false })
   },
@@ -577,6 +611,12 @@ export const useStore = create<AppState>()((set, get) => ({
   closePalette() {
     set({ paletteOpen: false })
   },
+  toggleLogs() {
+    set((s) => ({ logsOpen: !s.logsOpen }))
+  },
+  closeLogs() {
+    set({ logsOpen: false })
+  },
   setRenaming(id) {
     set({ renamingId: id })
   },
@@ -599,6 +639,21 @@ export const useStore = create<AppState>()((set, get) => ({
   },
   clearSelection() {
     set({ selectedIds: new Set() })
+  },
+
+  showConfirm(state) {
+    set({ confirm: state })
+  },
+  closeConfirm() {
+    set({ confirm: null })
+  },
+
+  showToast(msg) {
+    set({ toast: msg })
+    setTimeout(() => {
+      // Only clear if the toast is still the same message to avoid race.
+      if (useStore.getState().toast === msg) set({ toast: null })
+    }, 2200)
   },
 
   async saveSettings(patch) {

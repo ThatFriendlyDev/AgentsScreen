@@ -11,13 +11,18 @@ import { NewSessionModal } from './features/sessions/NewSessionModal'
 import { EditSessionModal } from './features/sessions/EditSessionModal'
 import { SettingsModal } from './features/sessions/SettingsModal'
 import { CommandPalette } from './components/CommandPalette'
+import { LogsDrawer } from './features/logs/LogsDrawer'
+import { ConfirmDialog } from './components/ConfirmDialog'
+import { Toast } from './components/Toast'
 
 export function App(): React.JSX.Element {
   const ready = useStore((s) => s.ready)
+  const sidebarOpen = useStore((s) => s.sidebarOpen)
   const newSessionOpen = useStore((s) => s.newSessionOpen)
   const editSessionId = useStore((s) => s.editSessionId)
   const settingsOpen = useStore((s) => s.settingsOpen)
   const paletteOpen = useStore((s) => s.paletteOpen)
+  const logsOpen = useStore((s) => s.logsOpen)
 
   // Load persisted state once.
   useEffect(() => {
@@ -60,13 +65,18 @@ export function App(): React.JSX.Element {
     <div className="app">
       <Toolbar />
       <div className="app-body">
-        <Sidebar />
-        <Workspace />
+        {sidebarOpen && <Sidebar />}
+        <div className="app-main">
+          <Workspace />
+          {logsOpen && <LogsDrawer />}
+        </div>
       </div>
       {newSessionOpen && <NewSessionModal />}
       {editSessionId && <EditSessionModal key={editSessionId} />}
       {settingsOpen && <SettingsModal />}
       {paletteOpen && <CommandPalette />}
+      <ConfirmDialog />
+      <Toast />
     </div>
   )
 }
@@ -145,7 +155,7 @@ function dispatchMenuAction(action: MenuAction): void {
       s.setMode('sphere')
       break
     case 'mode-logs':
-      s.setMode('logs')
+      s.toggleLogs()
       break
   }
 }

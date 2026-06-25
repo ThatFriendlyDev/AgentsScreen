@@ -12,6 +12,29 @@
   background: var(--bg-1);
   flex-wrap: wrap;
 }
+.dashboard-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.dashboard-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.dashboard-title-sep {
+  color: var(--text-faint);
+  font-size: 13px;
+}
+.dashboard-title-stat {
+  font-size: 12px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+}
+.dashboard-title-running {
+  color: var(--running);
+}
 .dashboard-header-right {
   margin-left: auto;
   display: flex;
@@ -81,8 +104,8 @@
 }
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(296px, 1fr));
+  gap: 13px;
 }
 .card-group {
   margin-bottom: 18px;
@@ -126,31 +149,38 @@
 .session-card {
   display: flex;
   flex-direction: column;
-  background: var(--bg-1);
+  background: var(--bg-card);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   overflow: hidden;
   cursor: pointer;
-  transition: border-color 0.12s, box-shadow 0.12s;
+  transition: border-color 0.12s, box-shadow 0.12s, outline-color 0.12s;
+  outline: 1.5px solid transparent;
+  outline-offset: -1px;
+  position: relative;
 }
 .session-card:hover {
   border-color: var(--border-strong);
 }
+.session-card:hover .card-hover-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
 .session-card.focused {
+  outline-color: var(--accent);
   border-color: var(--accent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
-    0 8px 26px -12px var(--accent);
+  box-shadow: 0 0 0 1px rgba(13, 150, 176, 0.22), 0 8px 26px -12px rgba(13, 150, 176, 0.5);
 }
 .session-card.pinned {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--bg-1)), var(--bg-1));
+  background: linear-gradient(180deg, rgba(13, 150, 176, 0.05) 0%, var(--bg-card) 100%);
 }
+
+/* Card header: dot + name + badge + pin + actions */
 .card-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 10px;
+  gap: 7px;
+  padding: 10px 10px 8px;
 }
 .card-name {
   display: flex;
@@ -158,6 +188,7 @@
   gap: 5px;
   font-weight: 600;
   font-size: 13px;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -173,47 +204,145 @@
   border-radius: 9px;
   flex-shrink: 0;
 }
+/* Status badge (running/stopped/error/exited) */
+.card-status-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.card-status-badge-running {
+  color: var(--running);
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+}
+.card-status-badge-stopped {
+  color: var(--stopped);
+  background: rgba(139, 151, 179, 0.12);
+  border: 1px solid rgba(139, 151, 179, 0.32);
+}
+.card-status-badge-exited {
+  color: var(--amber);
+  background: rgba(251, 191, 36, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.32);
+}
+.card-status-badge-error {
+  color: var(--error);
+  background: rgba(251, 113, 133, 0.12);
+  border: 1px solid rgba(251, 113, 133, 0.35);
+}
 .card-head-actions {
   display: flex;
   align-items: center;
   gap: 1px;
   flex-shrink: 0;
 }
-.card-sub {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px 8px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-.card-cmd {
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+
+/* Path row */
+.card-path-row {
+  padding: 0 10px 6px;
 }
 .card-cwd {
+  font-family: var(--font-mono);
+  font-size: 11px;
   color: var(--text-faint);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-left: auto;
-  flex-shrink: 0;
-  max-width: 50%;
+  display: block;
 }
+
+/* Command + chips row */
+.card-chips-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 8px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.card-cmd-chip {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-mono);
+  background: var(--bg-4);
+  border: 1px solid #212b40;
+  border-radius: 5px;
+  padding: 2px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  flex-shrink: 1;
+}
+
+/* Hidden activity badge row (keeps .activity-badge in DOM for smoke) */
+.card-activity-row {
+  padding: 0 10px 4px;
+}
+
+/* Card footer */
 .card-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 8px;
   padding: 7px 10px;
   border-top: 1px solid var(--border);
-  background: var(--bg-2);
+  background: rgba(0, 0, 0, 0.12);
+}
+.card-tok {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-faint);
+  flex-shrink: 0;
+}
+.card-tok-value {
+  color: var(--text-mono);
+  font-weight: 500;
+}
+.card-tok-label {
+  color: var(--text-faint);
 }
 .card-time {
   font-size: 11px;
   color: var(--text-faint);
+  font-family: var(--font-mono);
+  flex: 1;
+  text-align: right;
 }
+/* Hover-revealed action buttons */
+.card-hover-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.card-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  background: var(--bg-4);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.1s, border-color 0.1s, background 0.1s;
+  padding: 0;
+}
+.card-action-btn:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+  background: var(--bg-3);
+}
+
+/* Legacy alias kept for compat */
 .card-actions {
   display: flex;
   gap: 1px;

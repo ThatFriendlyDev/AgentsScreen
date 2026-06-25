@@ -6,12 +6,14 @@ import { ColorPicker } from '../sessions/ColorPicker'
 import { ActivityBadge } from './ActivityBadge'
 import { TerminalPreview } from './TerminalPreview'
 import { useSessionActivity } from './useSessionActivity'
-import { relativeTime, shortCwd } from './format'
+import { relativeTime, shortCwd, tokenEstimate } from './format'
+import { activity } from '../../state/sessionActivity'
+import { StatusDot } from '../../components/StatusDot'
+import { STATUS_LABEL } from '../../components/StatusDot'
 import {
   PlayIcon,
   StopIcon,
   RestartIcon,
-  MaximizeIcon,
   FocusIcon,
   PinIcon,
   FolderIcon,
@@ -51,6 +53,7 @@ export function SessionCard({ session }: { session: SessionMeta }): React.JSX.El
   const isRenaming = renamingId === session.id
   const isRunning = session.status === 'running'
   const lastActive = Math.max(lastOutputAt, session.lastActiveAt)
+  const tokEstimate = tokenEstimate(activity.bytes(session.id))
 
   return (
     <div
@@ -59,8 +62,9 @@ export function SessionCard({ session }: { session: SessionMeta }): React.JSX.El
       onClick={() => selectSession(session.id)}
       onDoubleClick={() => focusSessionLarge(session.id)}
     >
+      {/* Header: dot + name + pin + status badge */}
       <div className="card-head">
-        <ActivityBadge state={state} />
+        <StatusDot status={session.status} size={8} />
         {isRenaming ? (
           <RenameInput
             initial={session.name}
@@ -85,6 +89,9 @@ export function SessionCard({ session }: { session: SessionMeta }): React.JSX.El
             {unread > 99 ? '99+' : unread}
           </span>
         )}
+        <span className={`card-status-badge card-status-badge-${session.status}`}>
+          {STATUS_LABEL[session.status]}
+        </span>
         <div className="card-head-actions" onClick={(e) => e.stopPropagation()}>
           <button
             className={`icon-btn ${session.pinned ? 'on' : ''}`}
@@ -125,39 +132,52 @@ export function SessionCard({ session }: { session: SessionMeta }): React.JSX.El
         </div>
       </div>
 
-      <div className="card-sub">
-        <span className="card-cmd" title={session.command}>
-          {session.command}
-        </span>
+      {/* Path row (mono) */}
+      <div className="card-path-row">
         <span className="card-cwd" title={session.cwd}>
           {shortCwd(session.cwd)}
         </span>
       </div>
 
-      <TerminalPreview sessionId={session.id} started={started} rows={12} />
+      {/* Command + branch chips */}
+      <div className="card-chips-row">
+        <span className="card-cmd-chip" title={session.command}>
+          {session.command}
+        </span>
+      </div>
 
+      {/* Activity badge (hidden visually but kept for smoke selector) */}
+      <div className="card-activity-row">
+        <ActivityBadge state={state} compact />
+      </div>
+
+      {/* Terminal preview */}
+      <TerminalPreview sessionId={session.id} started={started} rows={8} />
+
+      {/* Footer: tok total + relative activity | hover actions */}
       <div className="card-footer" onClick={(e) => e.stopPropagation()}>
+        <span className="card-tok" title="Token estimate">
+          <span className="card-tok-value">{tokEstimate}</span>
+          <span className="card-tok-label"> tok</span>
+        </span>
         <span className="card-time" title="Last activity">
           {relativeTime(lastActive, Date.now())}
         </span>
-        <div className="card-actions">
-          <button className="icon-btn" title="Focus" onClick={() => selectSession(session.id)}>
-            <FocusIcon size={14} />
-          </button>
-          <button className="icon-btn" title="Enlarge" onClick={() => focusSessionLarge(session.id)}>
-            <MaximizeIcon size={14} />
-          </button>
+        <div className="card-hover-actions">
           {isRunning ? (
-            <button className="icon-btn" title="Stop" onClick={() => stop(session.id)}>
-              <StopIcon size={14} />
+            <button className="card-action-btn" title="Stop" onClick={() => stop(session.id)}>
+              <StopIcon size={13} />
             </button>
           ) : (
-            <button className="icon-btn" title="Start" onClick={() => start(session.id)}>
-              <PlayIcon size={14} />
+            <button className="card-action-btn" title="Start" onClick={() => start(session.id)}>
+              <PlayIcon size={13} />
             </button>
           )}
-          <button className="icon-btn" title="Restart" onClick={() => restart(session.id)}>
-            <RestartIcon size={14} />
+          <button className="card-action-btn" title="Focus" onClick={() => focusSessionLarge(session.id)}>
+            <FocusIcon size={13} />
+          </button>
+          <button className="card-action-btn" title="Restart" onClick={() => restart(session.id)}>
+            <RestartIcon size={13} />
           </button>
         </div>
       </div>

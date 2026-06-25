@@ -1,10 +1,10 @@
 import { useCallback, useState } from 'react'
 import { useStore, type SortKey } from '../../state/store'
+import type { FilterKey } from '../../types/workspace'
 import type { SessionMeta, SessionStatus } from '../../types/session'
 import { activity, deriveActivity } from '../../state/sessionActivity'
-import { ActivityBadge } from '../dashboard/ActivityBadge'
 import { useSessionActivity } from '../dashboard/useSessionActivity'
-import { shortCwd } from '../dashboard/format'
+import { shortCwd, relativeTime } from '../dashboard/format'
 import { RenameInput } from '../../components/RenameInput'
 import { ContextMenu } from '../../components/ContextMenu'
 import { ResizeHandle } from '../../components/ResizeHandle'
@@ -14,7 +14,6 @@ import {
   StopIcon,
   RestartIcon,
   PinIcon,
-  CloseIcon,
   DuplicateIcon,
   FolderIcon,
   PencilIcon,
@@ -53,15 +52,18 @@ export function Sidebar(): React.JSX.Element {
   const filter = useStore((s) => s.filter)
   const sortKey = useStore((s) => s.sortKey)
   const setSortKey = useStore((s) => s.setSortKey)
+  const setFilter = useStore((s) => s.setFilter)
   const openNewSession = useStore((s) => s.openNewSession)
   const sidebarWidth = useStore((s) => s.sidebarWidth)
   const setSidebarWidth = useStore((s) => s.setSidebarWidth)
   useStore((s) => s.nowTick) // re-evaluate waiting filter each second
+
   const [menu, setMenu] = useState<MenuPos | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
 
   const now = Date.now()
   const q = search.trim().toLowerCase()
+
   const visible = sessions
     .filter(
       (s) =>
@@ -87,10 +89,18 @@ export function Sidebar(): React.JSX.Element {
     .slice()
     .sort((a, b) => compareSessions(a, b, sortKey))
 
+  const runningCount = sessions.filter((s) => s.status === 'running').length
+  const stoppedCount = sessions.filter((s) => s.status === 'stopped' || s.status === 'exited').length
+  const errorCount = sessions.filter((s) => s.status === 'error').length
+  const idleCount = sessions.filter(
+    (s) => s.status === 'running' && deriveActivity(s, activity.lastOutputAt(s.id), now) === 'idle'
+  ).length
+
   const menuSession = menu ? sessions.find((s) => s.id === menu.id) : null
 
   return (
     <aside className="sidebar" style={{ width: sidebarWidth }}>
+      {/* Header */}
       <div className="sidebar-header">
         <span className="sidebar-title">Sessions</span>
         <span className="sidebar-count">{sessions.length}</span>
@@ -101,12 +111,45 @@ export function Sidebar(): React.JSX.Element {
           title="Sort sessions"
         >
           <option value="pinned">Smart</option>
-          <option value="recent">Last active</option>
+          <option value="recent">Recent</option>
           <option value="name">Name</option>
           <option value="status">Status</option>
         </select>
       </div>
 
+      {/* Filter chips: All / running / stopped / error */}
+      <div className="sb-filter-chips">
+        <button
+          className={`sb-chip ${filter === 'all' ? 'sb-chip-active' : ''}`}
+          onClick={() => setFilter('all' as FilterKey)}
+        >
+          All
+        </button>
+        <button
+          className={`sb-chip ${filter === 'running' ? 'sb-chip-active sb-chip-active-running' : ''}`}
+          onClick={() => setFilter('running' as FilterKey)}
+        >
+          <span className="sb-dot sb-dot-running" />
+          {runningCount}
+        </button>
+        <button
+          className="sb-chip"
+          onClick={() => setFilter('all' as FilterKey)}
+          title="Stopped sessions (click for all)"
+        >
+          <span className="sb-dot sb-dot-stopped" />
+          {stoppedCount}
+        </button>
+        <button
+          className={`sb-chip ${filter === 'errored' ? 'sb-chip-active sb-chip-active-error' : ''}`}
+          onClick={() => setFilter('errored' as FilterKey)}
+        >
+          <span className="sb-dot sb-dot-error" />
+          {errorCount}
+        </button>
+      </div>
+
+      {/* Session list */}
       <div className="session-list" role="listbox" aria-label="Agent sessions">
         {visible.length === 0 ? (
           <div className="session-list-empty">
@@ -128,7 +171,14 @@ export function Sidebar(): React.JSX.Element {
         )}
       </div>
 
+      {/* Footer */}
       <div className="sidebar-footer">
+        <div className="sb-footer-stats">
+          <span className="sb-dot sb-dot-running" />
+          <span className="sb-footer-text">{runningCount} running</span>
+          <span className="sb-footer-sep">·</span>
+          <span className="sb-footer-text">{idleCount} idle</span>
+        </div>
         <button className="btn btn-block" onClick={openNewSession} title="New session (Ctrl+N)">
           <PlusIcon /> <span>New session</span>
         </button>
@@ -152,7 +202,6 @@ function SessionItem({
 }): React.JSX.Element {
   const focusedId = useStore((s) => s.focusedId)
   const renamingId = useStore((s) => s.renamingId)
-  const panelIds = useStore((s) => s.panelIds)
   const selectedIds = useStore((s) => s.selectedIds)
   const selectSession = useStore((s) => s.selectSession)
   const focusSessionLarge = useStore((s) => s.focusSessionLarge)
@@ -163,14 +212,27 @@ function SessionItem({
   const start = useStore((s) => s.start)
   const stop = useStore((s) => s.stop)
   const togglePin = useStore((s) => s.togglePin)
-  const requestRemove = useStore((s) => s.requestRemove)
-  const { state, unread } = useSessionActivity(session)
+  const nowTick = useStore((s) => s.nowTick)
+  const { unread, lastOutputAt } = useSessionActivity(session)
 
   const isFocused = session.id === focusedId
   const isRenaming = session.id === renamingId
-  const inWorkspace = panelIds.includes(session.id)
   const isSelected = selectedIds.has(session.id)
   const isRunning = session.status === 'running'
+
+  const dotClass =
+    session.status === 'running'
+      ? 'sb-dot-running'
+      : session.status === 'error'
+        ? 'sb-dot-error'
+        : 'sb-dot-stopped'
+
+  const now = nowTick > 0 ? Date.now() : Date.now()
+  const lastAt = Math.max(session.lastActiveAt, lastOutputAt)
+  const relTime = lastAt ? relativeTime(lastAt, now) : '—'
+
+  // Compact command display (just the binary name)
+  const cmdDisplay = session.command.split(/\s+/)[0].split(/[\\/]/).pop() ?? session.command
 
   return (
     <div
@@ -199,8 +261,9 @@ function SessionItem({
         }
       }}
     >
+      {/* 3px left accent bar */}
       <span className="item-accent" />
-      <ActivityBadge state={state} compact />
+
       <div className="item-body">
         {isRenaming ? (
           <RenameInput
@@ -209,47 +272,64 @@ function SessionItem({
             onCancel={() => setRenaming(null)}
           />
         ) : (
-          <div
-            className="item-name"
-            title={session.name}
-            onDoubleClick={(e) => {
-              e.stopPropagation()
-              setRenaming(session.id)
-            }}
-          >
-            {session.pinned && <PinIcon size={10} className="pin-mark" />}
-            {session.name}
-            {inWorkspace && <span className="in-ws-dot" title="Open in workspace" />}
-          </div>
+          <>
+            {/* Line 1: status dot + name + pin + relative time */}
+            <div className="item-row1">
+              <span className={`sb-dot ${dotClass}`} />
+              <span
+                className="item-name"
+                title={session.name}
+                onDoubleClick={(e) => {
+                  e.stopPropagation()
+                  setRenaming(session.id)
+                }}
+              >
+                {session.name}
+              </span>
+              {session.pinned && <PinIcon size={10} className="pin-mark" />}
+              <span className="item-rel-time">{relTime}</span>
+            </div>
+            {/* Line 2: path + command chip */}
+            <div className="item-row2">
+              <span className="item-path" title={session.cwd}>
+                {shortCwd(session.cwd)}
+              </span>
+              <span className="item-cmd-chip">{cmdDisplay}</span>
+            </div>
+          </>
         )}
-        <div className="item-meta" title={session.cwd}>
-          {shortCwd(session.cwd)}
-        </div>
       </div>
-      {unread > 0 && <span className="item-unread" title={`${unread} new`}>{unread > 99 ? '99+' : unread}</span>}
+
+      {unread > 0 && (
+        <span className="item-unread" title={`${unread} new`}>
+          {unread > 99 ? '99+' : unread}
+        </span>
+      )}
+
+      {/* Quick actions: absolutely positioned top-right, visible on hover/active */}
       <div className="item-actions" onClick={(e) => e.stopPropagation()}>
-        <button
-          className={`icon-btn ${session.pinned ? 'on' : ''}`}
-          title={session.pinned ? 'Unpin' : 'Pin'}
-          onClick={() => togglePin(session.id)}
-        >
-          <PinIcon size={13} />
-        </button>
         {isRunning ? (
-          <button className="icon-btn" title="Stop" onClick={() => stop(session.id)}>
+          <button className="sb-action-btn" title="Stop" onClick={() => stop(session.id)}>
             <StopIcon size={13} />
           </button>
         ) : (
-          <button className="icon-btn" title="Start" onClick={() => start(session.id)}>
+          <button className="sb-action-btn" title="Start" onClick={() => start(session.id)}>
             <PlayIcon size={13} />
           </button>
         )}
         <button
-          className="icon-btn icon-btn-danger"
-          title="Delete session"
-          onClick={() => requestRemove(session.id)}
+          className="sb-action-btn"
+          title="Focus"
+          onClick={() => focusSessionLarge(session.id)}
         >
-          <CloseIcon size={13} />
+          <MaximizeIcon size={13} />
+        </button>
+        <button
+          className={`sb-action-btn ${session.pinned ? 'sb-action-btn-on' : ''}`}
+          title={session.pinned ? 'Unpin' : 'Pin'}
+          onClick={() => togglePin(session.id)}
+        >
+          <PinIcon size={13} />
         </button>
       </div>
     </div>

@@ -17,6 +17,8 @@
     "rebuild": "electron-builder install-app-deps"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-sans": "^5.2.8",
+    "@fontsource/jetbrains-mono": "^5.2.8",
     "@lydell/node-pty": "1.2.0-beta.12"
   },
   "devDependencies": {
