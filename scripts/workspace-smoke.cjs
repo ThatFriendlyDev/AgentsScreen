@@ -63,25 +63,28 @@ async function run(wc) {
     log('palette', hasPalette)
     await wc.executeJavaScript('window.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))')
 
-    // Sphere view (WebGL): live panels on a globe + center panel + details panel.
+    // Sphere view (WebGL): fibonacci globe + legend + selection terminal overlay.
     await wc.executeJavaScript(
       `(() => { const b=[...document.querySelectorAll(".tb-view")].find(x=>x.title==="Sphere"); if(b) b.click(); })()`
     )
     await sleep(2200)
-    const spherePanels = await wc.executeJavaScript('document.querySelectorAll(".sphere-panel").length')
-    const hasCenter = await wc.executeJavaScript('!!document.querySelector(".sphere-panel.center")')
-    const hasDetails = await wc.executeJavaScript('!!document.querySelector(".details-panel")')
     const hasCanvas = await wc.executeJavaScript('!!document.querySelector(".sphere-canvas canvas")')
+    const hasLegend = await wc.executeJavaScript('!!document.querySelector(".sphere-legend")')
+
+    // Select the running "Live" session via the sidebar → it animates to the
+    // globe centre and the lower-43% terminal overlay + inspector appear.
+    await wc.executeJavaScript(
+      `(() => { const c=[...document.querySelectorAll(".session-item")].find(e=>e.textContent.includes("Live")); if(c) c.click(); })()`
+    )
+    await sleep(1400)
+    const hasOverlay = await wc.executeJavaScript('!!document.querySelector(".sphere-term-overlay")')
+    const hasDetails = await wc.executeJavaScript('!!document.querySelector(".details-panel")')
     const detailsName = await wc.executeJavaScript('(document.querySelector(".details-name-input")||{}).value || ""')
     const hasChart = await wc.executeJavaScript('!!document.querySelector(".activity-chart .chart-bar")')
-    // Panels must be reasonably sized (the broken version rendered ~600px+ cards).
-    const centerW = await wc.executeJavaScript(
-      'Math.round(((document.querySelector(".sphere-panel.center")||{}).getBoundingClientRect?.()||{width:0}).width)'
-    )
-    // Details panel hosts a real interactive terminal (started session selected).
-    const detailsTerm = await wc.executeJavaScript('!!document.querySelector(".sphere-term-dock .xterm")')
+    // Overlay hosts the real interactive terminal (running session selected).
+    const overlayTerm = await wc.executeJavaScript('!!document.querySelector(".sphere-term-overlay .xterm")')
     const resizeHandles = await wc.executeJavaScript('document.querySelectorAll(".resize-handle").length')
-    log('sphere: panels', spherePanels, 'center', hasCenter, 'details', hasDetails, 'canvas', hasCanvas, 'detailsName', JSON.stringify(detailsName), 'chart', hasChart, 'centerW', centerW, 'detailsTerm', detailsTerm, 'resizeHandles', resizeHandles)
+    log('sphere: canvas', hasCanvas, 'legend', hasLegend, 'overlay', hasOverlay, 'details', hasDetails, 'detailsName', JSON.stringify(detailsName), 'chart', hasChart, 'overlayTerm', overlayTerm, 'resizeHandles', resizeHandles)
 
     await wc.executeJavaScript(
       `Promise.all(${JSON.stringify(ids)}.map(id => window.agentAPI.removeSession(id)))`,
@@ -98,18 +101,16 @@ async function run(wc) {
       hasTerminal &&
       hasPalette &&
       focusTermHeight > 120 &&
-      spherePanels >= 4 &&
-      hasCenter &&
-      hasDetails &&
       hasCanvas &&
+      hasLegend &&
+      hasOverlay &&
+      hasDetails &&
       detailsName.length > 0 &&
-      centerW > 120 &&
-      centerW < 620 &&
-      detailsTerm &&
-      resizeHandles >= 2
+      overlayTerm &&
+      resizeHandles >= 1
     finish(
       ok ? 0 : 2,
-      `SUCCESS=${ok} sidebar=${sidebarCount} cards=${cardCount} badge=${hasBadge} preview=${hasPreviewLine} active=${hasActive} panel=${hasPanel} term=${hasTerminal} palette=${hasPalette} sphere=${spherePanels} center=${hasCenter} details=${hasDetails} canvas=${hasCanvas} chart=${hasChart} detailsTerm=${detailsTerm} resizeHandles=${resizeHandles}`
+      `SUCCESS=${ok} sidebar=${sidebarCount} cards=${cardCount} badge=${hasBadge} preview=${hasPreviewLine} active=${hasActive} panel=${hasPanel} term=${hasTerminal} palette=${hasPalette} canvas=${hasCanvas} legend=${hasLegend} overlay=${hasOverlay} details=${hasDetails} detailsName=${JSON.stringify(detailsName)} chart=${hasChart} overlayTerm=${overlayTerm} resizeHandles=${resizeHandles}`
     )
   } catch (e) {
     finish(3, `EXEC_FAILED ${e && e.message}`)

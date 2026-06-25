@@ -2,16 +2,38 @@ import { Canvas } from '@react-three/fiber'
 import { useStore } from '../../state/store'
 import { SphereScene } from './SphereScene'
 import { SessionDetails } from './SessionDetails'
-import { SphereTerminalDock } from './SphereTerminalDock'
+import { SphereTerminalOverlay } from './SphereTerminalOverlay'
 import { ResizeHandle } from '../../components/ResizeHandle'
 import { PlusIcon } from '../../components/Icons'
 
+/** Top-left status legend (matches the node glow colors). */
+function Legend(): React.JSX.Element {
+  const items: Array<[string, string]> = [
+    ['#34d399', 'Running'],
+    ['#fbbf24', 'Starting'],
+    ['#fb7185', 'Error'],
+    ['#8b97b3', 'Stopped']
+  ]
+  return (
+    <div className="sphere-legend">
+      {items.map(([color, label]) => (
+        <span key={label} className="sphere-legend-item">
+          <span className="sphere-legend-dot" style={{ background: color, boxShadow: `0 0 6px ${color}` }} />
+          {label}
+        </span>
+      ))}
+    </div>
+  )
+}
+
 /**
- * The Sphere view: a curved 3D "mission-control wall" (React Three Fiber) of
- * readable live terminal cards. The focused agent is the large center panel;
- * the others wrap left/right (and into upper/lower rows) on a shallow arc.
- * Drag to rotate, scroll to zoom, click to select, double-click to focus,
- * click empty space to deselect.
+ * The Sphere view: a wireframe globe (React Three Fiber) where each session is a
+ * glowing node on a fibonacci-distributed sphere surface. Drag to rotate, scroll
+ * to zoom, click a node to select (it animates to the centre), double-click to
+ * focus, click empty space (or the overlay ✕) to deselect.
+ *
+ * Selecting a node opens a terminal overlay across the lower ~43% of the view and
+ * the right-hand inspector (SessionDetails, unchanged Phase-6 panel).
  */
 export function SphereView(): React.JSX.Element {
   const sessions = useStore((s) => s.sessions)
@@ -31,51 +53,37 @@ export function SphereView(): React.JSX.Element {
         <div className="sphere-stage">
           <Canvas
             className="sphere-canvas"
-            camera={{ position: [0, 0, 15.5], fov: 32 }}
+            camera={{ position: [0, 0, 5.8], fov: 50 }}
             dpr={[1, 2]}
             gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
             onCreated={({ gl }) => {
-              // Let the GPU context auto-restore instead of going permanently blank
-              // if it is ever lost (e.g. heavy view switching / GPU reset).
+              // Let the GPU context auto-restore instead of going permanently
+              // blank if it is ever lost (heavy view switching / GPU reset).
               gl.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault())
             }}
-            onPointerMissed={(e) => {
-              // R3F's native click listener runs before React delegation, so a
-              // panel click would otherwise fire this too. Ignore clicks that
-              // landed on a panel; only true empty-space clicks deselect.
-              const t = e.target as HTMLElement | null
-              if (t?.closest?.('[data-session-id]')) return
-              deselect()
-            }}
+            onPointerMissed={() => deselect()}
           >
             <color attach="background" args={['#070a12']} />
-            <fog attach="fog" args={['#070a12', 16, 30]} />
             {sessions.length > 0 && <SphereScene />}
           </Canvas>
 
           {sessions.length === 0 && (
             <div className="sphere-empty">
-              <p>No sessions yet — create one to populate the wall.</p>
+              <p>No sessions to visualize.</p>
               <button className="btn btn-primary" onClick={openNewSession}>
                 <PlusIcon /> <span>New session</span>
               </button>
             </div>
           )}
 
-          {sessions.length > 0 && (
-            <div className="sphere-count">
-              {sessions.length} session{sessions.length === 1 ? '' : 's'}
-              {sessions.length > 9 ? ` · showing 9 (drag for more)` : ''}
-            </div>
-          )}
+          {sessions.length > 0 && <Legend />}
 
           <div className="sphere-hint">
-            Drag to rotate • Scroll to zoom • Click a panel to select • Double-click to focus • Click
-            empty space to deselect
+            Drag to rotate • Scroll to zoom • Click to select • Double-click to focus
           </div>
-        </div>
 
-        {selected && <SphereTerminalDock session={selected} />}
+          {selected && <SphereTerminalOverlay session={selected} />}
+        </div>
       </div>
 
       {selected ? (
@@ -84,7 +92,7 @@ export function SphereView(): React.JSX.Element {
         <aside className="details-panel details-empty" style={{ width: detailsWidth }}>
           <ResizeHandle side="left" onResize={onDetailsResize} />
           <p>No session selected.</p>
-          <p className="muted">Click a panel on the wall to inspect it.</p>
+          <p className="muted">Click a node on the globe to inspect it.</p>
         </aside>
       )}
     </main>
