@@ -16,6 +16,15 @@ const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {
+  // node-pty reports some spawn failures (e.g. an un-launchable executable)
+  // asynchronously from a worker thread, bypassing the try/catch around
+  // spawn(). A single bad session must never crash the whole app — and every
+  // other running agent with it — so log uncaught main-process errors instead
+  // of letting Electron show a fatal dialog and exit.
+  process.on('uncaughtException', (err) => {
+    console.error('[main] uncaught exception:', err)
+  })
+
   app.on('second-instance', () => {
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore()

@@ -18,7 +18,8 @@ import {
   CopyIcon,
   FolderIcon,
   TrashIcon,
-  PencilIcon
+  PencilIcon,
+  SettingsIcon
 } from '../../components/Icons'
 
 /** A single workspace panel: title bar + live terminal (or a start placeholder). */
@@ -41,6 +42,7 @@ export function SessionPanel({
   const closePanel = useStore((s) => s.closePanel)
   const toggleMaximize = useStore((s) => s.toggleMaximize)
   const setRenaming = useStore((s) => s.setRenaming)
+  const openEditSession = useStore((s) => s.openEditSession)
   const rename = useStore((s) => s.rename)
   const duplicate = useStore((s) => s.duplicate)
   const clearTerminal = useStore((s) => s.clearTerminal)
@@ -128,6 +130,15 @@ export function SessionPanel({
                   }}
                 >
                   <PencilIcon size={14} /> Rename
+                </button>
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    openEditSession(session.id)
+                    close()
+                  }}
+                >
+                  <SettingsIcon size={14} /> Edit…
                 </button>
                 <button
                   className="menu-item"

@@ -72,14 +72,14 @@ async function run(wc) {
     const hasCenter = await wc.executeJavaScript('!!document.querySelector(".sphere-panel.center")')
     const hasDetails = await wc.executeJavaScript('!!document.querySelector(".details-panel")')
     const hasCanvas = await wc.executeJavaScript('!!document.querySelector(".sphere-canvas canvas")')
-    const detailsName = await wc.executeJavaScript('(document.querySelector(".details-name")||{}).textContent || ""')
+    const detailsName = await wc.executeJavaScript('(document.querySelector(".details-name-input")||{}).value || ""')
     const hasChart = await wc.executeJavaScript('!!document.querySelector(".activity-chart .chart-bar")')
     // Panels must be reasonably sized (the broken version rendered ~600px+ cards).
     const centerW = await wc.executeJavaScript(
       'Math.round(((document.querySelector(".sphere-panel.center")||{}).getBoundingClientRect?.()||{width:0}).width)'
     )
     // Details panel hosts a real interactive terminal (started session selected).
-    const detailsTerm = await wc.executeJavaScript('!!document.querySelector(".details-term .xterm")')
+    const detailsTerm = await wc.executeJavaScript('!!document.querySelector(".sphere-term-dock .xterm")')
     const resizeHandles = await wc.executeJavaScript('document.querySelectorAll(".resize-handle").length')
     log('sphere: panels', spherePanels, 'center', hasCenter, 'details', hasDetails, 'canvas', hasCanvas, 'detailsName', JSON.stringify(detailsName), 'chart', hasChart, 'centerW', centerW, 'detailsTerm', detailsTerm, 'resizeHandles', resizeHandles)
 

@@ -1,14 +1,8 @@
 import { useState } from 'react'
 import { useStore, type LayoutTarget } from '../../state/store'
 import { Modal } from '../../components/Modal'
-import { ColorPicker } from './ColorPicker'
-import { PlusIcon, TrashIcon, FolderIcon } from '../../components/Icons'
 import { ACCENT_COLORS } from '../../types/session'
-
-interface EnvRow {
-  key: string
-  value: string
-}
+import { SessionFormFields, envFromRows, type SessionFormState } from './SessionFormFields'
 
 const TARGETS: { value: LayoutTarget; label: string }[] = [
   { value: 'current', label: 'Open in current view' },
@@ -23,57 +17,46 @@ export function NewSessionModal(): React.JSX.Element {
   const closeNewSession = useStore((s) => s.closeNewSession)
   const createSession = useStore((s) => s.createSession)
 
-  const [name, setName] = useState('')
-  const [command, setCommand] = useState(settings.defaultCommand || 'claude')
-  const [cwd, setCwd] = useState(settings.defaultCwd || '')
+  const [form, setForm] = useState<SessionFormState>({
+    name: '',
+    description: '',
+    command: settings.defaultCommand || 'claude',
+    cwd: settings.defaultCwd || '',
+    color: ACCENT_COLORS[sessionCount % ACCENT_COLORS.length],
+    envRows: [{ key: '', value: '' }]
+  })
   const [autoStart, setAutoStart] = useState(true)
-  const [color, setColor] = useState(ACCENT_COLORS[sessionCount % ACCENT_COLORS.length])
   const [target, setTarget] = useState<LayoutTarget>('current')
-  const [envRows, setEnvRows] = useState<EnvRow[]>([{ key: '', value: '' }])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const browse = async () => {
-    const dir = await window.agentAPI.selectDirectory(cwd || undefined)
-    if (dir) setCwd(dir)
-  }
-  const setRow = (i: number, patch: Partial<EnvRow>) =>
-    setEnvRows((rows) => rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)))
-  const addRow = () => setEnvRows((rows) => [...rows, { key: '', value: '' }])
-  const removeRow = (i: number) =>
-    setEnvRows((rows) =>
-      rows.length === 1 ? [{ key: '', value: '' }] : rows.filter((_, idx) => idx !== i)
-    )
+  const patch = (p: Partial<SessionFormState>) => setForm((f) => ({ ...f, ...p }))
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
-    const trimmedCommand = command.trim()
+    const trimmedCommand = form.command.trim()
     if (!trimmedCommand) {
       setError('Command is required.')
       return
     }
-    if (cwd.trim()) {
-      const check = await window.agentAPI.validateDir(cwd.trim())
+    if (form.cwd.trim()) {
+      const check = await window.agentAPI.validateDir(form.cwd.trim())
       if (!check.ok) {
         setError(check.error ?? 'Invalid working directory.')
         return
       }
     }
-    const env: Record<string, string> = {}
-    for (const row of envRows) {
-      const key = row.key.trim()
-      if (key) env[key] = row.value
-    }
     setBusy(true)
     await createSession(
       {
-        name: name.trim() || undefined,
+        name: form.name.trim() || undefined,
+        description: form.description.trim() || undefined,
         command: trimmedCommand,
-        cwd: cwd.trim() || undefined,
-        env,
+        cwd: form.cwd.trim() || undefined,
+        env: envFromRows(form.envRows),
         autoStart,
-        color
+        color: form.color
       },
       target
     )
@@ -97,87 +80,7 @@ export function NewSessionModal(): React.JSX.Element {
       }
     >
       <form className="form" onSubmit={submit}>
-        <label className="field">
-          <span className="field-label">Session name</span>
-          <input
-            className="input"
-            value={name}
-            placeholder="Optional — defaults to the command name"
-            autoFocus
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-
-        <label className="field">
-          <span className="field-label">Command</span>
-          <input
-            className="input"
-            value={command}
-            placeholder="claude"
-            spellCheck={false}
-            onChange={(e) => setCommand(e.target.value)}
-          />
-          <span className="field-hint">
-            e.g. <code>claude</code>, <code>claude --dangerously-skip-permissions</code>
-          </span>
-        </label>
-
-        <label className="field">
-          <span className="field-label">Working directory</span>
-          <div className="field-row">
-            <input
-              className="input"
-              value={cwd}
-              placeholder="Defaults to your home directory"
-              spellCheck={false}
-              onChange={(e) => setCwd(e.target.value)}
-            />
-            <button type="button" className="btn" onClick={browse}>
-              <FolderIcon /> <span>Browse</span>
-            </button>
-          </div>
-        </label>
-
-        <div className="field">
-          <span className="field-label">Accent color</span>
-          <ColorPicker value={color} onChange={setColor} />
-        </div>
-
-        <div className="field">
-          <span className="field-label">Environment variables</span>
-          <div className="env-list">
-            {envRows.map((row, i) => (
-              <div className="env-row" key={i}>
-                <input
-                  className="input"
-                  value={row.key}
-                  placeholder="KEY"
-                  spellCheck={false}
-                  onChange={(e) => setRow(i, { key: e.target.value })}
-                />
-                <span className="env-eq">=</span>
-                <input
-                  className="input"
-                  value={row.value}
-                  placeholder="value"
-                  spellCheck={false}
-                  onChange={(e) => setRow(i, { value: e.target.value })}
-                />
-                <button
-                  type="button"
-                  className="icon-btn"
-                  title="Remove"
-                  onClick={() => removeRow(i)}
-                >
-                  <TrashIcon size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
-          <button type="button" className="btn btn-sm" onClick={addRow}>
-            <PlusIcon size={14} /> <span>Add variable</span>
-          </button>
-        </div>
+        <SessionFormFields value={form} onChange={patch} />
 
         <label className="field">
           <span className="field-label">Open as</span>

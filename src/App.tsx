@@ -8,12 +8,14 @@ import { Toolbar } from './components/Toolbar'
 import { Sidebar } from './features/sessions/Sidebar'
 import { Workspace } from './features/workspace/Workspace'
 import { NewSessionModal } from './features/sessions/NewSessionModal'
+import { EditSessionModal } from './features/sessions/EditSessionModal'
 import { SettingsModal } from './features/sessions/SettingsModal'
 import { CommandPalette } from './components/CommandPalette'
 
 export function App(): React.JSX.Element {
   const ready = useStore((s) => s.ready)
   const newSessionOpen = useStore((s) => s.newSessionOpen)
+  const editSessionId = useStore((s) => s.editSessionId)
   const settingsOpen = useStore((s) => s.settingsOpen)
   const paletteOpen = useStore((s) => s.paletteOpen)
 
@@ -62,6 +64,7 @@ export function App(): React.JSX.Element {
         <Workspace />
       </div>
       {newSessionOpen && <NewSessionModal />}
+      {editSessionId && <EditSessionModal key={editSessionId} />}
       {settingsOpen && <SettingsModal />}
       {paletteOpen && <CommandPalette />}
     </div>
@@ -87,7 +90,7 @@ function dispatchMenuAction(action: MenuAction): void {
   const target = s.focusedId
   // Menu accelerators must honor the same modal/rename guard the renderer
   // keyboard shortcuts do, for session-mutating/navigation actions.
-  if ((s.newSessionOpen || s.settingsOpen || s.renamingId) && MODAL_GUARDED.has(action)) return
+  if ((s.newSessionOpen || s.editSessionId || s.settingsOpen || s.renamingId) && MODAL_GUARDED.has(action)) return
   switch (action) {
     case 'new-session':
       s.openNewSession()

@@ -1,29 +1,32 @@
 import { useRef } from 'react'
 
 /**
- * A thin draggable divider positioned on the left or right edge of a panel.
- * Reports the pointer's clientX while dragging; the parent maps it to a width.
+ * A thin draggable divider on an edge of a panel. For left/right it reports the
+ * pointer's clientX; for top/bottom it reports clientY. The parent maps that to a
+ * width or height.
  */
 export function ResizeHandle({
   side,
   onResize
 }: {
-  side: 'left' | 'right'
-  onResize: (clientX: number) => void
+  side: 'left' | 'right' | 'top' | 'bottom'
+  onResize: (clientPos: number) => void
 }): React.JSX.Element {
   const dragging = useRef(false)
+  // A left/right divider is a vertical bar (horizontal resize → clientX).
+  const horizontalResize = side === 'left' || side === 'right'
   return (
     <div
       className={`resize-handle resize-${side}`}
       role="separator"
-      aria-orientation="vertical"
+      aria-orientation={horizontalResize ? 'vertical' : 'horizontal'}
       onPointerDown={(e) => {
         dragging.current = true
         e.currentTarget.setPointerCapture(e.pointerId)
         e.preventDefault()
       }}
       onPointerMove={(e) => {
-        if (dragging.current) onResize(e.clientX)
+        if (dragging.current) onResize(horizontalResize ? e.clientX : e.clientY)
       }}
       onPointerUp={(e) => {
         dragging.current = false

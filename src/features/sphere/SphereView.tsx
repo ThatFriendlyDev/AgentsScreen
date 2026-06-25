@@ -2,6 +2,7 @@ import { Canvas } from '@react-three/fiber'
 import { useStore } from '../../state/store'
 import { SphereScene } from './SphereScene'
 import { SessionDetails } from './SessionDetails'
+import { SphereTerminalDock } from './SphereTerminalDock'
 import { ResizeHandle } from '../../components/ResizeHandle'
 import { PlusIcon } from '../../components/Icons'
 
@@ -27,50 +28,54 @@ export function SphereView(): React.JSX.Element {
   return (
     <main className="workspace sphere-view">
       <div className="sphere-area">
-        <Canvas
-          className="sphere-canvas"
-          camera={{ position: [0, 0, 15.5], fov: 32 }}
-          dpr={[1, 2]}
-          gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
-          onCreated={({ gl }) => {
-            // Let the GPU context auto-restore instead of going permanently blank
-            // if it is ever lost (e.g. heavy view switching / GPU reset).
-            gl.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault())
-          }}
-          onPointerMissed={(e) => {
-            // R3F's native click listener runs before React delegation, so a
-            // panel click would otherwise fire this too. Ignore clicks that
-            // landed on a panel; only true empty-space clicks deselect.
-            const t = e.target as HTMLElement | null
-            if (t?.closest?.('[data-session-id]')) return
-            deselect()
-          }}
-        >
-          <color attach="background" args={['#070a12']} />
-          <fog attach="fog" args={['#070a12', 16, 30]} />
-          {sessions.length > 0 && <SphereScene />}
-        </Canvas>
+        <div className="sphere-stage">
+          <Canvas
+            className="sphere-canvas"
+            camera={{ position: [0, 0, 15.5], fov: 32 }}
+            dpr={[1, 2]}
+            gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+            onCreated={({ gl }) => {
+              // Let the GPU context auto-restore instead of going permanently blank
+              // if it is ever lost (e.g. heavy view switching / GPU reset).
+              gl.domElement.addEventListener('webglcontextlost', (e) => e.preventDefault())
+            }}
+            onPointerMissed={(e) => {
+              // R3F's native click listener runs before React delegation, so a
+              // panel click would otherwise fire this too. Ignore clicks that
+              // landed on a panel; only true empty-space clicks deselect.
+              const t = e.target as HTMLElement | null
+              if (t?.closest?.('[data-session-id]')) return
+              deselect()
+            }}
+          >
+            <color attach="background" args={['#070a12']} />
+            <fog attach="fog" args={['#070a12', 16, 30]} />
+            {sessions.length > 0 && <SphereScene />}
+          </Canvas>
 
-        {sessions.length === 0 && (
-          <div className="sphere-empty">
-            <p>No sessions yet — create one to populate the wall.</p>
-            <button className="btn btn-primary" onClick={openNewSession}>
-              <PlusIcon /> <span>New session</span>
-            </button>
+          {sessions.length === 0 && (
+            <div className="sphere-empty">
+              <p>No sessions yet — create one to populate the wall.</p>
+              <button className="btn btn-primary" onClick={openNewSession}>
+                <PlusIcon /> <span>New session</span>
+              </button>
+            </div>
+          )}
+
+          {sessions.length > 0 && (
+            <div className="sphere-count">
+              {sessions.length} session{sessions.length === 1 ? '' : 's'}
+              {sessions.length > 9 ? ` · showing 9 (drag for more)` : ''}
+            </div>
+          )}
+
+          <div className="sphere-hint">
+            Drag to rotate • Scroll to zoom • Click a panel to select • Double-click to focus • Click
+            empty space to deselect
           </div>
-        )}
-
-        {sessions.length > 0 && (
-          <div className="sphere-count">
-            {sessions.length} session{sessions.length === 1 ? '' : 's'}
-            {sessions.length > 9 ? ` · showing 9 (drag for more)` : ''}
-          </div>
-        )}
-
-        <div className="sphere-hint">
-          Drag to rotate • Scroll to zoom • Click a panel to select • Double-click to focus • Click
-          empty space to deselect
         </div>
+
+        {selected && <SphereTerminalDock session={selected} />}
       </div>
 
       {selected ? (

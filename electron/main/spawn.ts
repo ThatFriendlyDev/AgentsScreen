@@ -92,7 +92,12 @@ export function resolveExecutable(
   const candidatesFor = (base: string): string[] => {
     if (!isWin) return [base]
     const alreadyHasExt = exts.some((e) => base.toLowerCase().endsWith(e.toLowerCase()))
-    return alreadyHasExt ? [base] : [base, ...exts.map((e) => base + e)]
+    // Try the PATHEXT variants (claude.cmd / .exe …) BEFORE the bare name: an
+    // npm-installed CLI ships an extensionless Unix shell script alongside its
+    // .cmd shim, and Windows CreateProcess cannot run the extensionless script
+    // (it would throw "error code: 193"). The bare name stays last as a fallback
+    // for a genuine extensionless PE binary.
+    return alreadyHasExt ? [base] : [...exts.map((e) => base + e), base]
   }
 
   // Explicit path (absolute or contains a separator): resolve directly, with
@@ -109,6 +114,63 @@ export function resolveExecutable(
     if (hit) return hit
   }
   return null
+}
+
+export interface LaunchPlan {
+  file: string
+  /** argv array, or a pre-escaped command-line string (node-pty accepts both). */
+  args: string[] | string
+}
+
+/** Quote a single token for a cmd.exe command line, only when it needs it. */
+function winQuoteArg(s: string): string {
+  return s === '' || /[\s"]/.test(s) ? `"${s.replace(/"/g, '\\"')}"` : s
+}
+
+/** The lower-cased extension of a path's basename ('' if none). */
+function extOf(p: string): string {
+  const base = p.slice(Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')) + 1)
+  const dot = base.lastIndexOf('.')
+  return dot > 0 ? base.slice(dot).toLowerCase() : ''
+}
+
+/**
+ * Turn a resolved executable + args into what node-pty should actually spawn.
+ *
+ * Windows `CreateProcess` (used by node-pty/conpty) can only launch real PE
+ * executables. A `.cmd`/`.bat` is interpreted by cmd.exe and a `.ps1` by
+ * PowerShell — handing either straight to node-pty throws "Cannot create
+ * process, error code: 193" from its worker thread (which would crash the app).
+ * So launch script shims through their interpreter. On non-Windows, or for a
+ * real executable, pass through unchanged.
+ */
+export function resolveLaunch(
+  executable: string,
+  args: string[],
+  env: Record<string, string>,
+  cwd: string
+): LaunchPlan {
+  if (process.platform !== 'win32') return { file: executable, args }
+  const ext = extOf(executable)
+
+  if (ext === '.cmd' || ext === '.bat') {
+    // `cmd /s /c "<...>"` strips exactly one enclosing quote pair before running
+    // the rest verbatim, so wrap the whole (already per-token quoted) command in
+    // one extra pair — this survives spaces in the script path or arguments.
+    const comspec = getEnvVar(env, 'ComSpec') || 'cmd.exe'
+    const inner = [executable, ...args].map(winQuoteArg).join(' ')
+    return { file: comspec, args: `/d /s /c "${inner}"` }
+  }
+
+  if (ext === '.ps1') {
+    const ps = resolveExecutable('powershell.exe', env, cwd) || 'powershell.exe'
+    return {
+      file: ps,
+      args: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', executable, ...args]
+    }
+  }
+
+  return { file: executable, args }
 }
 
 export interface CwdCheck {

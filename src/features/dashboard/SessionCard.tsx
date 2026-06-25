@@ -19,7 +19,8 @@ import {
   EraseIcon,
   CopyIcon,
   TrashIcon,
-  PencilIcon
+  PencilIcon,
+  SettingsIcon
 } from '../../components/Icons'
 
 /** A live, controllable session card in the Mission Control dashboard. */
@@ -40,6 +41,7 @@ export function SessionCard({ session }: { session: SessionMeta }): React.JSX.El
   const openCwd = useStore((s) => s.openCwd)
   const requestRemove = useStore((s) => s.requestRemove)
   const setRenaming = useStore((s) => s.setRenaming)
+  const openEditSession = useStore((s) => s.openEditSession)
   const rename = useStore((s) => s.rename)
   const clearTerminal = useStore((s) => s.clearTerminal)
   const copyOutput = useStore((s) => s.copyOutput)
@@ -102,6 +104,7 @@ export function SessionCard({ session }: { session: SessionMeta }): React.JSX.El
             {(close) => (
               <div className="menu-list">
                 <MenuItem icon={<PencilIcon size={14} />} label="Rename" onClick={() => { setRenaming(session.id); close() }} />
+                <MenuItem icon={<SettingsIcon size={14} />} label="Edit…" onClick={() => { openEditSession(session.id); close() }} />
                 <MenuItem icon={<DuplicateIcon size={14} />} label="Duplicate" onClick={() => { duplicate(session.id); close() }} />
                 <div className="menu-sep" />
                 <MenuItem icon={<EraseIcon size={14} />} label="Clear terminal" onClick={() => { clearTerminal(session.id); close() }} />

@@ -19,7 +19,8 @@ import {
   FolderIcon,
   PencilIcon,
   TrashIcon,
-  MaximizeIcon
+  MaximizeIcon,
+  SettingsIcon
 } from '../../components/Icons'
 
 const STATUS_ORDER: Record<SessionStatus, number> = { running: 0, error: 1, exited: 2, stopped: 3 }
@@ -272,6 +273,7 @@ function SessionContextMenu({
   const togglePin = useStore((s) => s.togglePin)
   const openCwd = useStore((s) => s.openCwd)
   const setRenaming = useStore((s) => s.setRenaming)
+  const openEditSession = useStore((s) => s.openEditSession)
   const requestRemove = useStore((s) => s.requestRemove)
   const run = (fn: () => void) => {
     fn()
@@ -300,6 +302,9 @@ function SessionContextMenu({
         <div className="menu-sep" />
         <button className="menu-item" onClick={() => run(() => setRenaming(session.id))}>
           <PencilIcon size={14} /> Rename
+        </button>
+        <button className="menu-item" onClick={() => run(() => openEditSession(session.id))}>
+          <SettingsIcon size={14} /> Edit…
         </button>
         <button className="menu-item" onClick={() => run(() => duplicate(session.id))}>
           <DuplicateIcon size={14} /> Duplicate

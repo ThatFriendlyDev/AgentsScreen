@@ -36,11 +36,13 @@ interface AppState {
   gridColumns: number
   sidebarWidth: number
   detailsWidth: number
+  sphereTermHeight: number
   /** Sessions that have a live terminal this run. */
   startedIds: Set<string>
 
   // ---- ui ----
   newSessionOpen: boolean
+  editSessionId: string | null
   settingsOpen: boolean
   paletteOpen: boolean
   renamingId: string | null
@@ -84,6 +86,7 @@ interface AppState {
   setGridColumns(n: number): void
   setSidebarWidth(n: number): void
   setDetailsWidth(n: number): void
+  setSphereTermHeight(n: number): void
   next(): void
   prev(): void
   focusSlot(index: number): void
@@ -91,6 +94,8 @@ interface AppState {
   // ---- ui actions ----
   openNewSession(): void
   closeNewSession(): void
+  openEditSession(id: string): void
+  closeEditSession(): void
   openSettings(): void
   closeSettings(): void
   openPalette(): void
@@ -121,7 +126,8 @@ function writeLayout(): void {
       focusedId,
       gridColumns: s.gridColumns,
       sidebarWidth: s.sidebarWidth,
-      detailsWidth: s.detailsWidth
+      detailsWidth: s.detailsWidth,
+      sphereTermHeight: s.sphereTermHeight
     })
     .catch((err) => console.error('persistLayout failed:', err))
 }
@@ -205,9 +211,11 @@ export const useStore = create<AppState>()((set, get) => ({
   gridColumns: 0,
   sidebarWidth: 272,
   detailsWidth: 360,
+  sphereTermHeight: 320,
   startedIds: new Set(),
 
   newSessionOpen: false,
+  editSessionId: null,
   settingsOpen: false,
   paletteOpen: false,
   renamingId: null,
@@ -239,6 +247,7 @@ export const useStore = create<AppState>()((set, get) => ({
       gridColumns: layout.gridColumns ?? 0,
       sidebarWidth: layout.sidebarWidth ?? 272,
       detailsWidth: layout.detailsWidth ?? 360,
+      sphereTermHeight: layout.sphereTermHeight ?? 320,
       startedIds
     })
     activity.setFocused(focusedId)
@@ -517,6 +526,10 @@ export const useStore = create<AppState>()((set, get) => ({
     set({ detailsWidth: Math.max(300, Math.min(680, Math.round(n))) })
     persistLayout()
   },
+  setSphereTermHeight(n) {
+    set({ sphereTermHeight: Math.max(140, Math.min(800, Math.round(n))) })
+    persistLayout()
+  },
 
   next() {
     const s = get()
@@ -545,6 +558,12 @@ export const useStore = create<AppState>()((set, get) => ({
   },
   closeNewSession() {
     set({ newSessionOpen: false })
+  },
+  openEditSession(id) {
+    set({ editSessionId: id, paletteOpen: false })
+  },
+  closeEditSession() {
+    set({ editSessionId: null })
   },
   openSettings() {
     set({ settingsOpen: true, paletteOpen: false })
