@@ -1,26 +1,53 @@
 /* ============================ Design tokens ============================== */
 :root {
-  --bg: #0a0b12;
-  --bg-1: #0d0e16;
-  --bg-2: #12131d;
-  --bg-3: #181a26;
-  --bg-4: #1f2233;
-  --border: #232838;
-  --border-strong: #313a52;
-  --text: #c0caf5;
-  --text-dim: #8a93b8;
-  --text-faint: #565f89;
-  --accent: #7aa2f7;
-  --accent-hover: #8db0ff;
-  --danger: #f7768e;
-  --green: #9ece6a;
-  --amber: #e0af68;
-  --blue: #7aa2f7;
-  --gray: #565f89;
+  /* Surfaces */
+  --bg: #070a12;
+  --bg-1: #0a0f1b;
+  --bg-2: #0c111e;
+  --bg-3: #0c1220;
+  --bg-4: #11192a;
+  --bg-active: #0a0f1b;
+  --bg-card: #0c111e;
+  --bg-input: #0c1220;
+  --bg-term: #070a12;
+  --surface-panel: rgba(9, 12, 20, 0.55);
+  --surface-top: rgba(9, 12, 20, 0.72);
+  /* Borders */
+  --border: #1a2236;
+  --border-strong: #232c40;
+  --border-divider: #141b2b;
+  --border-subtle: #2a3550;
+  /* Text */
+  --text: #e8ebf4;
+  --text-bright: #f3f5fb;
+  --text-dim: #9aa4ba;
+  --text-faint: #6b7793;
+  --text-mono: #7d8bab;
+  /* Accent (teal) */
+  --accent: #0c8ea6;
+  --accent-hover: #11a3bd;
+  --accent-primary: #0c8ea6;
+  --aqua: #2dd4bf;
+  --accent-light: #5ed5e6;
+  --accent-tint: rgba(13, 150, 176, 0.14);
+  /* Status */
+  --green: #34d399;
+  --amber: #fbbf24;
+  --danger: #fb7185;
+  --blue: #5ed5e6;
+  --gray: #8b97b3;
+  --running: #34d399;
+  --starting: #fbbf24;
+  --error: #fb7185;
+  --stopped: #8b97b3;
+  /* Radius */
   --radius: 9px;
   --radius-sm: 6px;
-  --font-ui: 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-mono: 'Cascadia Code', Consolas, 'Courier New', monospace;
+  --radius-card: 12px;
+  --radius-modal: 14px;
+  /* Type */
+  --font-ui: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
 }
 
 * {
