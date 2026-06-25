@@ -32,7 +32,7 @@ async function run(wc) {
 
     // Ensure Dashboard mode (persisted layout from a prior run may differ).
     await wc.executeJavaScript(
-      `(() => { const b=[...document.querySelectorAll(".mode-btn")].find(x=>x.title==="Dashboard"); if(b) b.click(); })()`
+      `(() => { const b=[...document.querySelectorAll(".tb-view")].find(x=>x.title==="Dashboard"); if(b) b.click(); })()`
     )
     await sleep(1400)
 
@@ -65,7 +65,7 @@ async function run(wc) {
 
     // Sphere view (WebGL): live panels on a globe + center panel + details panel.
     await wc.executeJavaScript(
-      `(() => { const b=[...document.querySelectorAll(".mode-btn")].find(x=>x.title==="Sphere"); if(b) b.click(); })()`
+      `(() => { const b=[...document.querySelectorAll(".tb-view")].find(x=>x.title==="Sphere"); if(b) b.click(); })()`
     )
     await sleep(2200)
     const spherePanels = await wc.executeJavaScript('document.querySelectorAll(".sphere-panel").length')

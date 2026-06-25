@@ -47,7 +47,7 @@ async function run(win) {
 
   // Switch to Sphere and center the API Refactor Agent.
   await wc.executeJavaScript(
-    `(() => { const b=[...document.querySelectorAll('.mode-btn')].find(x=>x.title==='Sphere'); if(b) b.click(); })()`
+    `(() => { const b=[...document.querySelectorAll('.tb-view')].find(x=>x.title==='Sphere'); if(b) b.click(); })()`
   )
   await sleep(900)
   await wc.executeJavaScript(

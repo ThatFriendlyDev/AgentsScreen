@@ -9,57 +9,62 @@ import {
   DashboardIcon,
   SphereIcon,
   LogsIcon,
-  CommandIcon,
-  SearchIcon
+  SearchIcon,
+  SidebarIcon
 } from './Icons'
 
 type IconComponent = React.ComponentType<{ size?: number; className?: string }>
 
-const MODES: { mode: LayoutMode; label: string; Icon: IconComponent }[] = [
+const VIEWS: { mode: LayoutMode; label: string; Icon: IconComponent }[] = [
   { mode: 'dashboard', label: 'Dashboard', Icon: DashboardIcon },
   { mode: 'grid', label: 'Grid', Icon: GridIcon },
   { mode: 'focus', label: 'Focus', Icon: FocusIcon },
   { mode: 'split', label: 'Split', Icon: SplitIcon },
-  { mode: 'sphere', label: 'Sphere', Icon: SphereIcon },
-  { mode: 'logs', label: 'Logs', Icon: LogsIcon }
+  { mode: 'sphere', label: 'Sphere', Icon: SphereIcon }
 ]
 
-const COLS = [
-  { n: 0, label: 'Auto' },
-  { n: 2, label: '2' },
-  { n: 3, label: '3' }
-]
-
-/** Top toolbar: new session, view switcher, grid columns, search, palette, settings. */
+/** Top command bar: brand, new session, view switcher, search/command, logs, settings. */
 export function Toolbar(): React.JSX.Element {
   const mode = useStore((s) => s.mode)
   const setMode = useStore((s) => s.setMode)
+  const sidebarOpen = useStore((s) => s.sidebarOpen)
+  const toggleSidebar = useStore((s) => s.toggleSidebar)
   const openNewSession = useStore((s) => s.openNewSession)
   const openSettings = useStore((s) => s.openSettings)
   const openPalette = useStore((s) => s.openPalette)
-  const gridColumns = useStore((s) => s.gridColumns)
-  const setGridColumns = useStore((s) => s.setGridColumns)
   const search = useStore((s) => s.search)
   const setSearch = useStore((s) => s.setSearch)
 
   return (
     <header className="toolbar">
-      <div className="toolbar-brand">
-        <span className="brand-dot" />
-        <span className="brand-name">AgentScreens</span>
-      </div>
-
-      <button className="btn btn-primary" onClick={openNewSession} title="New session (Ctrl+N)">
-        <PlusIcon /> <span>New</span>
+      <button
+        className="icon-btn"
+        title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+        onClick={toggleSidebar}
+      >
+        <SidebarIcon size={17} />
       </button>
 
-      <div className="mode-switch" role="tablist" aria-label="View">
-        {MODES.map(({ mode: m, label, Icon }) => (
+      <div className="tb-brand">
+        <span className="tb-logo">›</span>
+        <span className="tb-wordmark">
+          <span className="tb-name">AgentScreens</span>
+          <span className="tb-sub">COMMAND CENTER</span>
+        </span>
+      </div>
+
+      <button className="btn btn-primary tb-new" onClick={openNewSession} title="New session (Ctrl+N)">
+        <PlusIcon size={15} /> <span>New Session</span>
+        <kbd className="kbd">Ctrl N</kbd>
+      </button>
+
+      <div className="tb-views" role="tablist" aria-label="View">
+        {VIEWS.map(({ mode: m, label, Icon }) => (
           <button
             key={m}
             role="tab"
             aria-selected={mode === m}
-            className={`mode-btn ${mode === m ? 'active' : ''}`}
+            className={`tb-view ${mode === m ? 'active' : ''}`}
             onClick={() => setMode(m)}
             title={label}
           >
@@ -69,39 +74,33 @@ export function Toolbar(): React.JSX.Element {
         ))}
       </div>
 
-      {mode === 'grid' && (
-        <div className="col-control" title="Grid columns">
-          {COLS.map((c) => (
-            <button
-              key={c.n}
-              className={`col-btn ${gridColumns === c.n ? 'active' : ''}`}
-              onClick={() => setGridColumns(c.n)}
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <label className="toolbar-search">
+      <div className="tb-search">
         <SearchIcon size={14} />
         <input
-          className="search-input"
-          placeholder="Search sessions…"
+          className="tb-search-input"
+          placeholder="Search sessions or run a command…"
           value={search}
           spellCheck={false}
           onChange={(e) => setSearch(e.target.value)}
         />
-      </label>
+        <button className="kbd-btn" onClick={openPalette} title="Command palette (Ctrl+K)">
+          Ctrl K
+        </button>
+      </div>
 
-      <div className="toolbar-spacer" />
+      <div className="tb-spacer" />
 
-      <button className="btn btn-icon" onClick={openPalette} title="Command palette (Ctrl+K)">
-        <CommandIcon />
+      <button
+        className={`icon-btn ${mode === 'logs' ? 'tb-on' : ''}`}
+        title="Activity log"
+        onClick={() => setMode('logs')}
+      >
+        <LogsIcon size={17} />
       </button>
-      <button className="btn btn-icon" onClick={openSettings} title="Settings (Ctrl+,)">
-        <SettingsIcon />
+      <button className="icon-btn" onClick={openSettings} title="Settings">
+        <SettingsIcon size={17} />
       </button>
+      <span className="tb-avatar" aria-hidden="true" />
     </header>
   )
 }

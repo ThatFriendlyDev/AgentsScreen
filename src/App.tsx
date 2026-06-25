@@ -14,6 +14,7 @@ import { CommandPalette } from './components/CommandPalette'
 
 export function App(): React.JSX.Element {
   const ready = useStore((s) => s.ready)
+  const sidebarOpen = useStore((s) => s.sidebarOpen)
   const newSessionOpen = useStore((s) => s.newSessionOpen)
   const editSessionId = useStore((s) => s.editSessionId)
   const settingsOpen = useStore((s) => s.settingsOpen)
@@ -60,7 +61,7 @@ export function App(): React.JSX.Element {
     <div className="app">
       <Toolbar />
       <div className="app-body">
-        <Sidebar />
+        {sidebarOpen && <Sidebar />}
         <Workspace />
       </div>
       {newSessionOpen && <NewSessionModal />}

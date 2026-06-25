@@ -41,6 +41,7 @@ interface AppState {
   startedIds: Set<string>
 
   // ---- ui ----
+  sidebarOpen: boolean
   newSessionOpen: boolean
   editSessionId: string | null
   settingsOpen: boolean
@@ -92,6 +93,7 @@ interface AppState {
   focusSlot(index: number): void
 
   // ---- ui actions ----
+  toggleSidebar(): void
   openNewSession(): void
   closeNewSession(): void
   openEditSession(id: string): void
@@ -214,6 +216,7 @@ export const useStore = create<AppState>()((set, get) => ({
   sphereTermHeight: 320,
   startedIds: new Set(),
 
+  sidebarOpen: true,
   newSessionOpen: false,
   editSessionId: null,
   settingsOpen: false,
@@ -553,6 +556,9 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   // ---- ui actions ----
+  toggleSidebar() {
+    set((s) => ({ sidebarOpen: !s.sidebarOpen }))
+  },
   openNewSession() {
     set({ newSessionOpen: true, paletteOpen: false })
   },
