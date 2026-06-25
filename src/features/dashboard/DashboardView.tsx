@@ -50,9 +50,19 @@ export function DashboardView(): React.JSX.Element {
     .slice()
     .sort(pinnedFirstRecent)
 
+  const totalCount = sessions.length
+  const runningCount = sessions.filter((s) => s.status === 'running').length
+
   return (
     <main className="workspace dashboard">
       <div className="dashboard-header">
+        <div className="dashboard-title-row">
+          <span className="dashboard-title">All sessions</span>
+          <span className="dashboard-title-sep">·</span>
+          <span className="dashboard-title-stat">{totalCount} total</span>
+          <span className="dashboard-title-sep">·</span>
+          <span className="dashboard-title-stat dashboard-title-running">{runningCount} running</span>
+        </div>
         <SessionFilters />
         <div className="dashboard-header-right">
           <label className="group-toggle">
